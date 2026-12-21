@@ -9,7 +9,7 @@ Writes:
   .pre-commit-config.yaml       local hooks: test guard, protected paths
   .gitignore                    per-Hub worktrees
 
-Usage:
+Usage (Windows: `py -3` instead of `python3`):
   python3 <plugin>/scripts/init.py --target . --test-cmd "python -m pytest -q" \
       --languages python --protected old_code/ data/ --band3 app/core/db.py
 """
@@ -29,11 +29,17 @@ VENDORED = [
     "overlap_check.py",
     "pr_guard.py",
     "protected_check.py",
-    "bootstrap_github.sh",
+    "bootstrap_github.py",
     "default-policy.toml",
 ]
 MARKETPLACE = "geralparcelaexacta/b-hub"
 PRECOMMIT_MARK = "b-hub-test-guard"
+
+
+def save(path: Path, text: str) -> None:
+    """Write with LF line endings on every OS (Path.write_text would emit CRLF on Windows)."""
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(text)
 
 
 class Report:
@@ -74,7 +80,7 @@ def write(path: Path, text: str, force: bool, rep: Report, root: Path) -> None:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     existed = path.exists()
-    path.write_text(text, encoding="utf-8")
+    save(path, text)
     rep.add("updated" if existed else "created", rel)
 
 
@@ -97,7 +103,7 @@ def merge_settings(root: Path, rep: Report, marketplace: str) -> None:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     existed = path.exists()
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    save(path, json.dumps(data, indent=2) + "\n")
     rep.add("updated" if existed else "created", ".claude/settings.json")
 
 
@@ -106,15 +112,17 @@ def precommit_block(protected: list[str]) -> str:
     hooks:
       - id: {PRECOMMIT_MARK}
         name: "b-hub: fix the code, not the test"
-        entry: python3 .b-hub/scripts/test_guard.py --staged
-        language: system
+        entry: python .b-hub/scripts/test_guard.py --staged
+        language: python
+        additional_dependencies: ["tomli; python_version < '3.11'"]
         pass_filenames: false
 """
     if protected:
         block += """      - id: b-hub-protected-paths
         name: "b-hub: protected paths (.b-hub/policy.toml)"
-        entry: python3 .b-hub/scripts/protected_check.py --staged
-        language: system
+        entry: python .b-hub/scripts/protected_check.py --staged
+        language: python
+        additional_dependencies: ["tomli; python_version < '3.11'"]
         pass_filenames: false
 """
     return block
@@ -129,11 +137,11 @@ def merge_precommit(root: Path, protected: list[str], rep: Report) -> None:
             return
         if not text.endswith("\n"):
             text += "\n"
-        path.write_text(text + precommit_block(protected), encoding="utf-8")
+        save(path, text + precommit_block(protected))
         rep.add("updated", ".pre-commit-config.yaml")
     else:
         header = "# Install once per clone: pip install pre-commit && pre-commit install\nrepos:\n"
-        path.write_text(header + precommit_block(protected), encoding="utf-8")
+        save(path, header + precommit_block(protected))
         rep.add("created", ".pre-commit-config.yaml")
 
 
@@ -144,7 +152,7 @@ def merge_gitignore(root: Path, rep: Report) -> None:
         rep.add("kept", ".gitignore")
         return
     sep = "" if not text or text.endswith("\n") else "\n"
-    path.write_text(text + sep + "\n# b-hub: per-Hub worktrees\n.claude/worktrees/\n", "utf-8")
+    save(path, text + sep + "\n# b-hub: per-Hub worktrees\n.claude/worktrees/\n")
     rep.add("updated" if text else "created", ".gitignore")
 
 

@@ -36,6 +36,27 @@ Choose **User** scope so both work in every project. On older Claude Code versio
 
 This repo is private, so your machine's git must be able to read it (e.g. `gh auth login`).
 
+The same works from a terminal (Command Prompt, PowerShell, bash) without opening Claude Code. `user` scope is the default:
+
+```
+claude plugin marketplace add geralparcelaexacta/b-hub
+```
+```
+claude plugin install b-hub@b-hub
+```
+```
+claude plugin install superpowers@claude-plugins-official
+```
+
+### Windows
+
+- **Git for Windows** (includes Git Bash): Claude Code runs b-hub's hook through Git Bash.
+- **Python 3.11+**, from python.org or `winget install Python.Python.3.12`. The hook finds `python3`, `python` or `py -3` by itself. Where docs say `python3 …`, type `py -3 …`.
+- **GitHub CLI** (`winget install GitHub.cli`), for the labels and issues and for `/b-hub:hub`.
+- Files written by `init` always use LF line endings.
+
+Without Python the hook is skipped instead of blocking you, but then nothing is guarded locally. CI still guards every PR.
+
 ## Set up a project (once per repo)
 
 ```
@@ -54,7 +75,7 @@ Claude inspects the repo and proposes the test command, languages, protected pat
 | `.pre-commit-config.yaml` | Local hooks: test-weakening guard and protected paths |
 
 Then (Claude offers these):
-- `bash .b-hub/scripts/bootstrap_github.sh` creates the labels and the `[BAU]`/`[LEARN]` issues.
+- `python3 .b-hub/scripts/bootstrap_github.py` creates the labels and the `[BAU]`/`[LEARN]` issues.
 - Commit the scaffold.
 - In GitHub settings, require the `b-hub-guard` check on the default branch.
 
@@ -90,7 +111,7 @@ The hook is silent in repos without `.b-hub/policy.toml`, so a user-wide install
 skills/           hub, spoke, init, recap, debrief, chatonly
 agents/           pre-merge-reviewer, runtime-verifier (read-only)
 hooks/            PreToolUse guard
-scripts/          policy, test_guard, overlap_check, pr_guard, init, bootstrap_github.sh
+scripts/          policy, test_guard, protected_check, overlap_check, pr_guard, init, bootstrap_github
 templates/        files init copies into a project
 tests/            pytest suite for the scripts
 ```

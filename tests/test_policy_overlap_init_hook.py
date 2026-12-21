@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -227,3 +228,84 @@ def test_protected_check_only_fails_on_changes_to_protected_paths(repo):
     git("add", ".", cwd=repo)
     out = check()
     assert out.returncode == 1 and "legacy/old.py" in out.stdout
+
+
+# --- Windows-friendliness ---------------------------------------------------------
+def test_init_writes_lf_and_precommit_uses_its_own_python(repo):
+    run_init(repo)
+    for rel in [".b-hub/policy.toml", ".claude/settings.json", ".pre-commit-config.yaml"]:
+        assert b"\r\n" not in (repo / rel).read_bytes(), rel
+    precommit = (repo / ".pre-commit-config.yaml").read_text()
+    assert "language: python" in precommit and "language: system" not in precommit
+    assert (repo / ".b-hub/scripts/bootstrap_github.py").exists()
+
+
+def launcher(payload, project, path=None):
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(project)}
+    if path is not None:
+        env["PATH"] = path
+    bash = shutil.which("bash") or "/bin/bash"
+    return subprocess.run(
+        [bash, str(PLUGIN / "hooks/guard")],
+        input=json.dumps(payload), capture_output=True, text=True, env=env,
+    )  # fmt: skip
+
+
+def test_launcher_runs_the_guard(repo):
+    run_init(repo)
+    out = launcher({"tool_name": "Write", "tool_input": {"file_path": str(repo / "data/x")}}, repo)
+    assert out.returncode == 0
+    assert json.loads(out.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX PATH semantics")
+def test_launcher_without_python_never_blocks(repo, tmp_path):
+    run_init(repo)
+    empty = tmp_path / "empty-bin"
+    empty.mkdir()
+    out = launcher({"tool_name": "Write", "tool_input": {"file_path": "x"}}, repo, path=str(empty))
+    assert out.returncode == 0 and out.stdout == ""
+
+
+def test_hooks_json_forces_bash_shell():
+    hook = json.loads((PLUGIN / "hooks/hooks.json").read_text())["hooks"]["PreToolUse"][0]
+    assert hook["hooks"][0]["shell"] == "bash"
+    assert hook["hooks"][0]["command"].startswith("bash ")
+
+
+# --- bootstrap_github with a fake gh ---------------------------------------------
+FAKE_GH = """\
+import json, os, sys
+log = os.environ["FAKE_GH_LOG"]
+with open(log, "a") as fh:
+    fh.write(json.dumps(sys.argv[1:]) + "\\n")
+if sys.argv[1:3] == ["issue", "list"]:
+    print(json.dumps([{"number": 7, "title": "[BAU] Business as usual"}]))
+elif sys.argv[1:3] == ["issue", "create"]:
+    print("https://github.com/o/r/issues/12")
+"""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="fake gh is a POSIX shim")
+def test_bootstrap_creates_labels_and_only_missing_issues(tmp_path):
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    (bindir / "fake_gh.py").write_text(FAKE_GH)
+    shim = bindir / "gh"
+    shim.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{bindir / "fake_gh.py"}" "$@"\n')
+    shim.chmod(0o755)
+    log = tmp_path / "calls.log"
+    env = {
+        **os.environ,
+        "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}",
+        "FAKE_GH_LOG": str(log),
+    }
+    out = subprocess.run(
+        [sys.executable, str(PLUGIN / "scripts/bootstrap_github.py")],
+        env=env, capture_output=True, text=True, check=True,
+    )  # fmt: skip
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    assert sum(c[:2] == ["label", "create"] for c in calls) == 6
+    creates = [c for c in calls if c[:2] == ["issue", "create"]]
+    assert len(creates) == 1 and "[LEARN] Experiments and spikes" in creates[0]
+    assert "#7" in out.stdout and "#12" in out.stdout

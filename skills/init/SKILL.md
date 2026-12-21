@@ -8,6 +8,8 @@ description: Set up b-hub in the current repository (policy, guard scripts, Hub 
 The scaffolder is `scripts/init.py` in this plugin. The plugin root is two directories above this skill's base directory, which is shown when the skill loads. If it isn't shown, find it:
 `find ~/.claude/plugins -path '*b-hub*/scripts/init.py' | head -1`
 
+**Python command.** The scripts below are written as `python3 …`. On Windows, use `py -3 …` (or `python …`) instead.
+
 1. **Inspect the repo**, read-only:
    - languages and test framework
    - the test and lint commands (README, CLAUDE.md, package.json, pyproject, Makefile, CI)
@@ -17,7 +19,7 @@ The scaffolder is `scripts/init.py` in this plugin. The plugin root is two direc
 3. **Run** from the repo root:
    `python3 <plugin-root>/scripts/init.py --target . --test-cmd "<cmd>" --lint-cmd "<cmd>" --languages <...> --protected <...> --band3 <...>`
    Show the created / kept / updated report. Existing files are kept; rerun with `--force` only if the human asks.
-4. **GitHub** (ask first; it creates labels and two issues): `bash .b-hub/scripts/bootstrap_github.sh`. Put the printed issue numbers into the `issue:` fields of `docs/hubs/BAU.md` and `docs/hubs/LEARN.md`.
+4. **GitHub** (ask first; it creates labels and two issues): `python3 .b-hub/scripts/bootstrap_github.py`. Put the printed issue numbers into the `issue:` fields of `docs/hubs/BAU.md` and `docs/hubs/LEARN.md`.
 5. **Tell the human** what is left for them:
    - Commit the scaffold. It's a `[BAU]` chore.
    - In GitHub settings, require the `b-hub-guard` check on the default branch.

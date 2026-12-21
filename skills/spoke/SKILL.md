@@ -9,6 +9,8 @@ description: Execute exactly one step of a Hub plan (or one [BAU]/[LEARN] chore)
 - **No orphans**: every Spoke is a sub-issue of a Hub, `[BAU]` or `[LEARN]`.
 - **Superpowers**: run its skills for the craft, but execute **only this step**. Never the remaining plan.
 
+**Python command.** The scripts below are written as `python3 …`. On Windows, use `py -3 …` (or `python …`) instead.
+
 ## next <hub-slug>: materialize exactly one step
 1. **WIP**: list the Hub's open sub-issues. If one is open, resume it instead of starting another (limit `[wip].per_hub`; `[wip].perpetual_hub_limit` for `[BAU]`/`[LEARN]`).
 2. **Redraw** (from Step 2 on): read what actually merged: the merged PR, `git log`, test counts, surprises. Redraw the remaining `[Step N+1..K]` in the Hub doc to fit reality (add, drop, split, reorder) and note it in the *Redraw log*. The redraw is the first commit of the new Spoke branch.

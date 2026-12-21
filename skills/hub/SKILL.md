@@ -10,6 +10,8 @@ The text after the command is the **kickoff context**. Subcommands: `new` (defau
 **Before anything else**, check that `.b-hub/policy.toml` exists. If it doesn't, say the repo isn't set up and offer `/b-hub:init`.
 Policy is `.b-hub/scripts/default-policy.toml` merged with `.b-hub/policy.toml`. The template is `docs/hubs/_template.md`.
 
+**Python command.** The scripts below are written as `python3 …`. On Windows, use `py -3 …` (or `python …`) instead.
+
 State lives in two places:
 - The **Hub doc** `docs/hubs/<slug>.md` holds the spec. It changes through PRs.
 - The **GitHub issue** labelled `hub` holds status. Spokes are its sub-issues.
