@@ -1,1 +1,98 @@
 # b-hub
+
+A thin **Hub-and-Spoke** workflow for Claude Code, layered on top of the [Superpowers](https://github.com/obra/superpowers) plugin.
+
+- **Hub** = one initiative, one living spec (`docs/hubs/<slug>.md`: Intent → Spec → Plan → Conclusion) and one GitHub parent issue.
+- **Spoke** = one step of the Hub's plan, delivered as one PR, as a sub-issue of the Hub.
+- Chores live under a perpetual **[BAU]** Hub and experiments under **[LEARN]**, so nothing is an orphan.
+
+Superpowers does the craft: brainstorming, plan writing, TDD, debugging, worktrees, review, finishing a branch. b-hub adds what Superpowers doesn't have:
+- the Hub layer and GitHub ancestry
+- **one step at a time** (WIP = 1), with the plan redrawn after every merge
+- risk bands and model routing
+- an overlap check
+- independent read-only reviewers
+- hard guards that don't rely on the model obeying prose
+
+## Install (once per computer)
+
+Inside Claude Code:
+
+```
+/plugin install superpowers@claude-plugins-official
+```
+```
+/plugin install b-hub --marketplace geralparcelaexacta/b-hub
+```
+
+Choose **User** scope so both work in every project. On older Claude Code versions, use the two-step form:
+
+```
+/plugin marketplace add geralparcelaexacta/b-hub
+```
+```
+/plugin install b-hub@b-hub
+```
+
+This repo is private, so your machine's git must be able to read it (e.g. `gh auth login`).
+
+## Set up a project (once per repo)
+
+```
+/b-hub:init
+```
+
+Claude inspects the repo and proposes the test command, languages, protected paths and Band 3 paths. After you approve, it runs `scripts/init.py`, which writes:
+
+| Path | Purpose |
+|---|---|
+| `.b-hub/policy.toml` | This repo's settings. Overrides `scripts/default-policy.toml`. |
+| `.b-hub/scripts/` | Vendored guard scripts that CI and pre-commit run. `init` refreshes them. |
+| `docs/hubs/` | Hub template plus the `[BAU]` and `[LEARN]` Hub docs |
+| `.github/` | PR and issue templates, plus the `b-hub-guard` workflow |
+| `.claude/settings.json` | Enables b-hub and Superpowers for every session in this repo, including cloud sessions |
+| `.pre-commit-config.yaml` | Local hooks: test-weakening guard and protected paths |
+
+Then (Claude offers these):
+- `bash .b-hub/scripts/bootstrap_github.sh` creates the labels and the `[BAU]`/`[LEARN]` issues.
+- Commit the scaffold.
+- In GitHub settings, require the `b-hub-guard` check on the default branch.
+
+## Use
+
+| Command | What it does |
+|---|---|
+| `/b-hub:hub <context>` | Kick off a Hub: Intent → **gate** → `spec` → **gate** → `plan` → **gate** |
+| `/b-hub:spoke next <hub>` | Redraw the plan, check overlap, then create one sub-issue and worktree, then work test-first |
+| `/b-hub:spoke finish` | Verify, independent review by Band, open the PR |
+| `/b-hub:hub close` | Write the Conclusion, clean up the worktree, close the issue, then debrief |
+| `/b-hub:hub promote <#>` / `demote <#>` | Fix a wrong size estimate |
+| `RECAP` / `/b-hub:recap` | Short status and next step |
+| `DEBRIEF` / `/b-hub:debrief` | 2x rule (repeat mistakes become a lint, test or hook) and toil harvest |
+| `CHATONLY` / `/b-hub:chatonly` | Discuss only, no side effects |
+
+Small chores need no ceremony: say "BAU chore, skip brainstorming".
+
+## What is enforced, not just asked
+
+| Invariant | Claude hook (this plugin) | pre-commit | CI `b-hub-guard` |
+|---|---|---|---|
+| Protected paths untouched | deny | fail | — |
+| No test weakening (skip, xfail, `.only`, fewer tests or assertions) | asks you | fail | fail unless a human adds `tests-approved` |
+| PR closes a Spoke that has a parent Hub; WIP per Hub; exactly one Band label; Band 3 rollback ticked | — | — | fail |
+
+The hook is silent in repos without `.b-hub/policy.toml`, so a user-wide install never interferes with other projects. The test guard knows Python (pytest, unittest), JavaScript/TypeScript (Jest, Vitest, Mocha), Go and Java/Kotlin (JUnit).
+
+## Repo layout
+
+```
+.claude-plugin/   plugin.json + marketplace.json (this repo is its own marketplace)
+skills/           hub, spoke, init, recap, debrief, chatonly
+agents/           pre-merge-reviewer, runtime-verifier (read-only)
+hooks/            PreToolUse guard
+scripts/          policy, test_guard, overlap_check, pr_guard, init, bootstrap_github.sh
+templates/        files init copies into a project
+tests/            pytest suite for the scripts
+```
+
+Develop: `python3 -m pytest -q`. Validate: `claude plugin validate .`. Bump `version` in both `.claude-plugin/*.json` when releasing.

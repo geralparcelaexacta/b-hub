@@ -1,0 +1,229 @@
+import json
+import os
+import subprocess
+import sys
+
+import pytest
+
+import init
+from conftest import PLUGIN, git
+from overlap_check import in_flight, overlaps
+from policy import is_enabled, load_policy, merge, read_front_matter
+
+
+# --- policy ---------------------------------------------------------------------
+def test_merge_is_deep_and_replaces_lists():
+    base = {"a": {"x": 1, "y": [1, 2]}, "b": 2}
+    assert merge(base, {"a": {"y": [3]}, "c": 4}) == {"a": {"x": 1, "y": [3]}, "b": 2, "c": 4}
+
+
+def test_repo_policy_overrides_defaults(repo):
+    assert load_policy(repo)["guards"]["protected_paths"] == []
+    (repo / ".b-hub").mkdir()
+    (repo / ".b-hub/policy.toml").write_text('[guards]\nprotected_paths = ["data/"]\n')
+    policy = load_policy(repo)
+    assert policy["guards"]["protected_paths"] == ["data/"]
+    assert policy["wip"]["per_hub"] == 1  # defaults survive
+    assert is_enabled(repo)
+
+
+def test_front_matter(tmp_path):
+    doc = tmp_path / "hub.md"
+    doc.write_text(
+        "---\nhub: x\nstatus: plan          # intent | spec\ntarget_paths: [src/, tests/]\n"
+        "extra:\n  - a\n  - 'b'\n---\nstatus: body\n"
+    )
+    assert read_front_matter(doc) == {
+        "hub": "x",
+        "status": "plan",
+        "target_paths": ["src/", "tests/"],
+        "extra": ["a", "b"],
+    }
+
+
+# --- overlap --------------------------------------------------------------------
+@pytest.mark.parametrize(
+    "a,b,expected",
+    [
+        ("src/core/x.py", "src/core/", True),
+        ("src/core/", "src/core/x.py", True),
+        ("src/db.py", "src/db.py", True),
+        ("src/db.py", "src/db_utils.py", False),
+        ("src/core_old.py", "src/core", False),
+    ],
+)
+def test_overlaps(a, b, expected):
+    assert overlaps(a, b) is expected
+
+
+def test_in_flight_sees_branches_worktrees_and_active_hubs(repo, tmp_path):
+    # another branch changing src/a.py
+    git("checkout", "-qb", "spoke/other-s1-x", cwd=repo)
+    (repo / "src").mkdir()
+    (repo / "src/a.py").write_text("1\n")
+    git("add", ".", cwd=repo)
+    git("commit", "-qm", "a", cwd=repo)
+    git("checkout", "-q", "main", cwd=repo)
+    # a branch of the Hub we're working on: not an overlap
+    git("branch", "spoke/mine-s1-y", "spoke/other-s1-x", cwd=repo)
+    # a worktree with an uncommitted edit
+    wt = tmp_path / "wt"
+    git("worktree", "add", "-q", "--detach", str(wt), cwd=repo)
+    (wt / "README.md").write_text("changed\n")
+    # an active and a concluded Hub doc
+    hubs = repo / "docs/hubs"
+    hubs.mkdir(parents=True)
+    (hubs / "active.md").write_text("---\nhub: active\nstatus: plan\ntarget_paths: [lib/]\n---\n")
+    (hubs / "done.md").write_text("---\nhub: done\nstatus: concluded\ntarget_paths: [old/]\n---\n")
+
+    sources = in_flight(repo, "main", hub="mine")
+    assert sources["branch spoke/other-s1-x"] == ["src/a.py"]
+    assert not any("mine" in s for s in sources)
+    assert sources["worktree wt"] == ["README.md"]
+    assert sources["hub active"] == ["lib/"]
+    assert "hub done" not in sources
+
+
+# --- init -----------------------------------------------------------------------
+def run_init(repo, *extra):
+    return init.main(
+        ["--target", str(repo), "--test-cmd", "pytest -q", "--languages", "python",
+         "--protected", "data/", "legacy/", "--band3", "src/db.py", *extra]
+    )  # fmt: skip
+
+
+def test_init_scaffolds_everything(repo, capsys):
+    assert run_init(repo) == 0
+    for rel in [
+        ".b-hub/policy.toml",
+        ".b-hub/VERSION",
+        ".b-hub/scripts/pr_guard.py",
+        ".b-hub/scripts/default-policy.toml",
+        "docs/hubs/_template.md",
+        "docs/hubs/BAU.md",
+        "docs/hubs/LEARN.md",
+        ".github/pull_request_template.md",
+        ".github/ISSUE_TEMPLATE/hub.yml",
+        ".github/workflows/b-hub-guard.yml",
+        ".pre-commit-config.yaml",
+    ]:
+        assert (repo / rel).exists(), rel
+    policy = load_policy(repo)
+    assert policy["guards"]["protected_paths"] == ["data/", "legacy/"]
+    assert policy["bands"]["3"]["trigger_paths"] == ["src/db.py"]
+    assert policy["commands"]["test"] == "pytest -q"
+    settings = json.loads((repo / ".claude/settings.json").read_text())
+    assert settings["enabledPlugins"] == {
+        "b-hub@b-hub": True,
+        "superpowers@claude-plugins-official": True,
+    }
+    assert settings["extraKnownMarketplaces"]["b-hub"]["source"]["repo"] == init.MARKETPLACE
+    assert ".claude/worktrees/" in (repo / ".gitignore").read_text()
+    precommit = (repo / ".pre-commit-config.yaml").read_text()
+    assert "b-hub-test-guard" in precommit
+    assert "protected_check.py --staged" in precommit
+
+
+def test_init_is_idempotent_and_preserves_user_files(repo, capsys):
+    (repo / ".claude").mkdir()
+    (repo / ".claude/settings.json").write_text('{"permissions": {"allow": ["Bash(ls)"]}}')
+    (repo / ".pre-commit-config.yaml").write_text("repos:\n  - repo: https://x\n    rev: v1\n")
+    (repo / ".github").mkdir()
+    (repo / ".github/pull_request_template.md").write_text("mine\n")
+    run_init(repo)
+    capsys.readouterr()
+    run_init(repo)
+    second = capsys.readouterr().out
+    assert (repo / ".github/pull_request_template.md").read_text() == "mine\n"
+    settings = json.loads((repo / ".claude/settings.json").read_text())
+    assert settings["permissions"] == {"allow": ["Bash(ls)"]}
+    text = (repo / ".pre-commit-config.yaml").read_text()
+    assert text.startswith("repos:\n  - repo: https://x") and text.count("b-hub-test-guard") == 1
+    assert "kept     .claude/settings.json" in second
+    assert "kept     .pre-commit-config.yaml" in second
+
+
+def test_init_refuses_non_repo(tmp_path):
+    assert init.main(["--target", str(tmp_path)]) == 2
+
+
+def test_vendored_scripts_work_standalone(repo):
+    run_init(repo)
+    (repo / "tests").mkdir()
+    (repo / "tests/test_a.py").write_text("def test_a():\n    assert 1\n")
+    git("add", ".", cwd=repo)
+    git("commit", "-qm", "scaffold", cwd=repo)
+    (repo / "tests/test_a.py").write_text(
+        "import pytest\n\n@pytest.mark.skip\ndef test_a():\n    pass\n"
+    )
+    git("add", ".", cwd=repo)
+    out = subprocess.run(
+        [sys.executable, ".b-hub/scripts/test_guard.py", "--staged"],
+        cwd=repo, capture_output=True, text=True,
+    )  # fmt: skip
+    assert out.returncode == 1
+    assert "[python] new skip" in out.stdout and "assertion(s) removed" in out.stdout
+
+
+# --- hook -----------------------------------------------------------------------
+def hook(payload, project):
+    out = subprocess.run(
+        [sys.executable, str(PLUGIN / "hooks/guard.py")],
+        input=json.dumps(payload), capture_output=True, text=True, check=True,
+        env={**os.environ, "CLAUDE_PROJECT_DIR": str(project)},
+    )  # fmt: skip
+    return json.loads(out.stdout)["hookSpecificOutput"] if out.stdout.strip() else None
+
+
+def test_hook_is_silent_in_repos_without_b_hub(repo):
+    (repo / "data").mkdir()
+    assert (
+        hook({"tool_name": "Write", "tool_input": {"file_path": str(repo / "data/x")}}, repo)
+        is None
+    )
+
+
+def test_hook_denies_protected_and_asks_on_weakening(repo):
+    run_init(repo)
+    (repo / "data").mkdir()
+    denied = hook(
+        {"tool_name": "Write", "tool_input": {"file_path": str(repo / "data/x.csv")}}, repo
+    )
+    assert denied["permissionDecision"] == "deny"
+
+    (repo / "tests").mkdir()
+    test_file = repo / "tests/test_a.py"
+    test_file.write_text("def test_a():\n    assert f() == 1\n")
+    edit = {
+        "file_path": str(test_file),
+        "old_string": "    assert f() == 1",
+        "new_string": "    f()",
+    }
+    asked = hook({"tool_name": "Edit", "tool_input": edit}, repo)
+    assert asked["permissionDecision"] == "ask" and "assertion" in asked["permissionDecisionReason"]
+
+    add = {"file_path": str(test_file), "old_string": "    assert f() == 1",
+           "new_string": "    assert f() == 1\n    assert g() == 2"}  # fmt: skip
+    assert hook({"tool_name": "Edit", "tool_input": add}, repo) is None
+    src = {"file_path": str(repo / "src.py"), "content": "x = 1\n"}
+    assert hook({"tool_name": "Write", "tool_input": src}, repo) is None
+
+
+def test_protected_check_only_fails_on_changes_to_protected_paths(repo):
+    run_init(repo)
+    (repo / "legacy").mkdir()
+    (repo / "legacy/old.py").write_text("x = 1\n")
+    git("add", ".", cwd=repo)
+    git("commit", "-qm", "base", cwd=repo)
+
+    def check():
+        return subprocess.run(
+            [sys.executable, ".b-hub/scripts/protected_check.py", "--staged"],
+            cwd=repo, capture_output=True, text=True,
+        )  # fmt: skip
+
+    assert check().returncode == 0  # existing protected files are fine
+    (repo / "legacy/old.py").write_text("x = 2\n")
+    git("add", ".", cwd=repo)
+    out = check()
+    assert out.returncode == 1 and "legacy/old.py" in out.stdout

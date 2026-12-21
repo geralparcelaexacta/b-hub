@@ -1,0 +1,30 @@
+name: Spoke (one PR)
+description: One Plan step, or one [BAU]/[LEARN] chore. Must be a sub-issue of a Hub.
+labels: ["spoke"]
+body:
+  - type: textarea
+    id: brief
+    attributes:
+      label: Brief (plain language)
+    validations:
+      required: true
+  - type: input
+    id: parent
+    attributes:
+      label: Parent Hub issue
+      description: "Link it as a sub-issue too. No orphans: use [BAU] or [LEARN] if there is no initiative."
+      placeholder: "#12"
+    validations:
+      required: true
+  - type: dropdown
+    id: band
+    attributes:
+      label: Risk Band
+      options: ["1 - mechanical/docs", "2 - standard feature/fix", "3 - high risk/cross-cutting"]
+    validations:
+      required: true
+  - type: textarea
+    id: step
+    attributes:
+      label: Step detail (technical)
+      description: Copied from the Hub Plan. Proof required for this step.

@@ -1,0 +1,15 @@
+{
+  "name": "b-hub",
+  "description": "Marketplace for the b-hub workflow plugin",
+  "owner": {
+    "name": "geralparcelaexacta"
+  },
+  "plugins": [
+    {
+      "name": "b-hub",
+      "description": "Hub-and-Spoke SDLC on top of Superpowers: one living spec per initiative, one PR per step, WIP=1, risk bands, independent review and hard guards.",
+      "version": "0.1.0",
+      "source": "./"
+    }
+  ]
+}

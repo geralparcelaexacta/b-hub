@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""b-hub PreToolUse guard for Edit/Write/MultiEdit.
+
+Active only in repos that opted in (have .b-hub/policy.toml); silent elsewhere.
+- deny: writes to [guards].protected_paths
+- ask:  edits to test files that look like test weakening (the human decides)
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+
+def decide(decision: str, reason: str) -> None:
+    print(
+        json.dumps(
+            {
+                "hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "permissionDecision": decision,
+                    "permissionDecisionReason": reason,
+                }
+            }
+        )
+    )
+    sys.exit(0)
+
+
+def new_content(tool: str, data: dict, old: str) -> str | None:
+    if tool == "Write":
+        return data.get("content", "")
+    if tool == "Edit":
+        return old.replace(data.get("old_string", ""), data.get("new_string", ""))
+    if tool == "MultiEdit":
+        new = old
+        for e in data.get("edits", []):
+            new = new.replace(e.get("old_string", ""), e.get("new_string", ""))
+        return new
+    return None
+
+
+def main() -> None:
+    try:
+        from policy import is_enabled, load_policy, repo_root
+        from test_guard import analyze_texts, language_of
+    except Exception:  # missing tomllib/tomli etc.: never block the user's work
+        return
+
+    event = json.load(sys.stdin)
+    tool, data = event.get("tool_name", ""), event.get("tool_input", {})
+    raw = data.get("file_path")
+    if not raw:
+        return
+    path = Path(raw)
+    if not path.is_absolute():
+        path = Path(event.get("cwd") or os.getcwd()) / path
+
+    # The repo that owns the file (works inside worktrees too).
+    parent = (
+        path.parent if path.parent.exists() else Path(os.environ.get("CLAUDE_PROJECT_DIR", "."))
+    )
+    root = repo_root(parent)
+    if not is_enabled(root):
+        return
+    try:
+        rel = path.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return
+
+    policy = load_policy(root)
+    for protected in policy["guards"]["protected_paths"]:
+        if rel.startswith(protected):
+            decide("deny", f"b-hub: {protected} is protected (.b-hub/policy.toml [guards]).")
+
+    lang = language_of(rel, policy)
+    if not lang:
+        return
+    old = path.read_text(encoding="utf-8") if path.exists() else ""
+    new = new_content(tool, data, old)
+    if new is None:
+        return
+    allowed = tuple(policy["tests"]["allowed_skip_conditions"])
+    findings = analyze_texts(old, new, lang, allowed)
+    if findings:
+        decide(
+            "ask",
+            "b-hub: possible test weakening (fix the code, not the test): " + "; ".join(findings),
+        )
+
+
+if __name__ == "__main__":
+    main()

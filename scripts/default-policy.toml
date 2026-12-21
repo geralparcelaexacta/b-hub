@@ -1,0 +1,86 @@
+# b-hub default policy. A repo overrides any key in .b-hub/policy.toml
+# (written by /b-hub:init). Tables are merged key by key; lists are replaced whole.
+
+[structure]
+hubs_dir = "docs/hubs"
+perpetual_hubs = ["[BAU]", "[LEARN]"]   # issue-title prefixes of the umbrella Hubs
+worktrees_dir = ".claude/worktrees"     # one worktree per active Hub, removed at Conclusion
+spoke_branch = "spoke/{hub}-s{step}-{slug}"
+
+[labels]
+hub = "hub"
+spoke = "spoke"
+bands = ["band:1", "band:2", "band:3"]
+tests_approved = "tests-approved"       # human-only override for the test-weakening guard
+
+[wip]
+per_hub = 1                             # open Spokes per Hub
+perpetual_hub_limit = 3                 # [BAU]/[LEARN] may hold a few independent chores
+
+[intent]
+max_questions = 3                       # each with a recommended default
+forbid_code_references = true           # no file paths or code symbols in Intent
+
+[commands]
+test = ""                               # e.g. "python -m pytest -q", "npm test"; init fills it
+lint = ""
+
+[tests]
+# Languages whose skip/assert patterns the test-weakening guard knows:
+# python, javascript (jest/vitest/mocha, also .ts), go, java (junit, also kotlin)
+languages = ["python", "javascript", "go", "java"]
+# Paths that count as tests even without a test-like file name.
+dirs = ["tests/", "test/", "__tests__/", "spec/"]
+# Never treated as tests (b-hub's own vendored scripts would otherwise match test_*.py).
+exclude = [".b-hub/"]
+# A conditional skip is allowed when its condition contains one of these
+# (e.g. skipping a test when gitignored sample data is absent).
+allowed_skip_conditions = [".exists()", ".is_dir()"]
+
+[guards]
+protected_paths = []                    # e.g. ["old_code/", "data/"]; edits are denied
+
+[bands.1]
+name = "Mechanical / docs"
+tests = "existing suite green"
+verifiers = []
+flake_reruns = 0
+rollback = "git revert"
+
+[bands.2]
+name = "Standard feature / fix"
+tests = "failing test first; regression test for every confirmed bug"
+verifiers = ["pre-merge-reviewer"]
+flake_reruns = 3
+rollback = "git revert"
+
+[bands.3]
+name = "High risk / cross-cutting / external boundary"
+tests = "failing test first; real-data tests where available"
+verifiers = ["pre-merge-reviewer", "runtime-verifier"]
+flake_reruns = 5
+rollback = "one-command rollback written in the PR and rehearsed once before merge"
+trigger_paths = []                      # any change here forces Band 3; init fills it
+
+[routing]
+# Score each axis 1-3 for a step; recommend the row for the highest score.
+axes = ["reasoning_depth", "blast_radius", "tool_loop_intensity", "verification_strictness"]
+[routing.score.1]
+model = "sonnet"
+effort = "medium"
+[routing.score.2]
+model = "sonnet"
+effort = "high"
+[routing.score.3]
+model = "opus"
+effort = "high"
+
+[human_review]
+# Set from complexity, never from the number of review rounds.
+H1 = "Read the plain-language brief only. Band 1, or a small Band 2 change in one module."
+H2 = "Read the brief and skim the core diff. Default for Band 2."
+H3 = "Walk through the diff and run the changed flow yourself. Any Band 3."
+
+[review]
+max_nits = 5
+passes = ["bugs", "security_and_governance", "spec_and_test_integrity"]

@@ -1,0 +1,26 @@
+name: Hub (initiative)
+description: A multi-PR initiative with one living spec in docs/hubs/
+title: "[HUB] "
+labels: ["hub"]
+body:
+  - type: textarea
+    id: brief
+    attributes:
+      label: Brief (plain language)
+      description: Problem, desired outcome, who is affected. No file paths or code names.
+    validations:
+      required: true
+  - type: input
+    id: doc
+    attributes:
+      label: Hub doc
+      placeholder: docs/hubs/<slug>.md
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Stage
+      options: [Intent, Spec, Plan, Executing, Concluded]
+    validations:
+      required: true
