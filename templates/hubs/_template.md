@@ -3,7 +3,7 @@ hub: <slug>
 issue: <#>
 status: intent          # intent | spec | plan | executing | concluded
 band: <1|2|3>
-target_paths: []        # filled at Spec; read by .b-hub/scripts/overlap_check.py
+target_paths: []        # filled at Spec; read by the b-hub overlap check
 ---
 
 # <Title>

@@ -29,13 +29,13 @@ In a Claude Code session inside the repo (or with no repo: `init` will find or c
 ```
 /b-hub:init
 ```
-Claude proposes the test command, the protected paths and the Band 3 paths, then writes the scaffold. When it asks, let it run `.b-hub/scripts/bootstrap_github.py`. That creates the labels and the [BAU]/[LEARN] issues, and writes their numbers into `docs/hubs/*.md`.
+Claude proposes the test command, the protected paths and the Band 3 paths, then writes the scaffold. When it asks, let it run b-hub's `scripts/bootstrap_github.py`. That creates the labels and the [BAU]/[LEARN] issues, and writes their numbers into `docs/hubs/*.md`.
 
 Then:
 1. Commit the scaffold as a [BAU] chore.
 2. In each clone, run `pip install pre-commit && pre-commit install`.
 
-Rerun `/b-hub:init` after a b-hub update to refresh `.b-hub/scripts/`. Your `.b-hub/policy.toml` is kept.
+Rerun `/b-hub:init` after a b-hub update: it bumps the pinned b-hub version in the CI workflow and `.pre-commit-config.yaml`. Your `.b-hub/policy.toml` is kept. No b-hub code is copied into projects.
 
 ## 3. GitHub features reused (nothing to build)
 - **Issues + sub-issues**: Hubs are parents and Spokes are children. Linked through the REST API; works with any `gh` version.
@@ -48,8 +48,9 @@ Rerun `/b-hub:init` after a b-hub update to refresh `.b-hub/scripts/`. Your `.b-
 - **Per project**: edit `.b-hub/policy.toml` (any key from `scripts/default-policy.toml`). Tables merge key by key; a list replaces the whole default list.
 - **Defaults and behaviour for every project**:
   - edit this repo: `scripts/default-policy.toml`, `rules/base.md`, `skills/`, `agents/`;
-  - bump `version` in `.claude-plugin/plugin.json` and `marketplace.json`;
-  - push, then update each surface as in §1.
+  - bump `version` in `.claude-plugin/plugin.json`, `marketplace.json` and `pyproject.toml`;
+  - push, then tag `vX.Y.Z` and push the tag: projects' CI and pre-commit pin to it;
+  - update each surface as in §1, and rerun `/b-hub:init` in projects to move their pin.
 
 ## 5. Verify
 ```

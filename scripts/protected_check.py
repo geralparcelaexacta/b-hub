@@ -1,7 +1,7 @@
 """Fail if staged changes (or changes since --base) touch [guards].protected_paths.
 
 Existing protected files are fine; only modifying, adding or deleting them fails.
-Usage: python3 .b-hub/scripts/protected_check.py --staged | --base origin/main
+Usage: python3 <b-hub>/scripts/protected_check.py --staged | --base origin/main
 """
 
 from __future__ import annotations

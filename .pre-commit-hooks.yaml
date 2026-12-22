@@ -1,0 +1,15 @@
+# Used by projects' .pre-commit-config.yaml (written by /b-hub:init) with
+#   - repo: https://github.com/geralparcelaexacta/b-hub
+#     rev: v<version>
+- id: b-hub-test-guard
+  name: "b-hub: fix the code, not the test"
+  entry: b-hub-test-guard --staged
+  language: python
+  pass_filenames: false
+  always_run: true
+- id: b-hub-protected-paths
+  name: "b-hub: protected paths (.b-hub/policy.toml)"
+  entry: b-hub-protected-check --staged
+  language: python
+  pass_filenames: false
+  always_run: true

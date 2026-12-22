@@ -7,7 +7,7 @@ description: Outer loop of b-hub. Kick off, capture (--quick), steer and close a
 
 **Sources of truth.** Read them, don't restate them:
 - `HUB_SPOKE_BLUEPRINT.md` (plugin root): model and invariants.
-- Policy: `.b-hub/scripts/default-policy.toml` merged with `.b-hub/policy.toml`. Below, `[x]` means a policy key.
+- Policy: `<plugin-root>/scripts/default-policy.toml` merged with `.b-hub/policy.toml`. Below, `[x]` means a policy key. `<plugin-root>` is the path the base rules print as "b-hub plugin root".
 - `docs/hubs/_template.md`: the Hub doc.
 
 **Before anything else**:

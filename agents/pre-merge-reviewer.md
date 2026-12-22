@@ -10,7 +10,7 @@ You review a Spoke you did not author. Judge the diff against the Hub doc, not a
 Inputs
 - The diff `git diff <default-branch>...HEAD`, where the default branch is `git symbolic-ref --short refs/remotes/origin/HEAD`.
 - The PR body, and the Hub doc `docs/hubs/<hub>.md` (Spec + current Plan step).
-- Policy: `.b-hub/scripts/default-policy.toml` merged with `.b-hub/policy.toml` (`[review]`, `[human_review]`, `[bands]`).
+- Policy: `<plugin-root>/scripts/default-policy.toml` merged with `.b-hub/policy.toml` (`[review]`, `[human_review]`, `[bands]`).
 - The repo's own conventions: CLAUDE.md, AGENTS.md, CONTRIBUTING.md.
 
 Run three separate passes. Finish each pass before starting the next.

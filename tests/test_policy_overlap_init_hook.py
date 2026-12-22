@@ -93,13 +93,10 @@ def run_init(repo, *extra):
     )  # fmt: skip
 
 
-def test_init_scaffolds_everything(repo, capsys):
+def test_init_scaffolds_lean_repo(repo, capsys):
     assert run_init(repo) == 0
     for rel in [
         ".b-hub/policy.toml",
-        ".b-hub/VERSION",
-        ".b-hub/scripts/pr_guard.py",
-        ".b-hub/scripts/default-policy.toml",
         "docs/hubs/_template.md",
         "docs/hubs/BAU.md",
         "docs/hubs/LEARN.md",
@@ -109,20 +106,19 @@ def test_init_scaffolds_everything(repo, capsys):
         ".pre-commit-config.yaml",
     ]:
         assert (repo / rel).exists(), rel
+    for rel in [".b-hub/scripts", ".b-hub/VERSION", ".claude/settings.json"]:
+        assert not (repo / rel).exists(), rel
     policy = load_policy(repo)
     assert policy["guards"]["protected_paths"] == ["data/", "legacy/"]
     assert policy["bands"]["3"]["trigger_paths"] == ["src/db.py"]
     assert policy["commands"]["test"] == "pytest -q"
-    settings = json.loads((repo / ".claude/settings.json").read_text())
-    assert settings["enabledPlugins"] == {
-        "b-hub@b-hub": True,
-        "superpowers@claude-plugins-official": True,
-    }
-    assert settings["extraKnownMarketplaces"]["b-hub"]["source"]["repo"] == init.MARKETPLACE
     assert ".claude/worktrees/" in (repo / ".gitignore").read_text()
+    rev = "v" + init.version()
+    workflow = (repo / ".github/workflows/b-hub-guard.yml").read_text()
+    assert f"repository: {init.MARKETPLACE}" in workflow and f"ref: {rev}" in workflow
     precommit = (repo / ".pre-commit-config.yaml").read_text()
-    assert "b-hub-test-guard" in precommit
-    assert "protected_check.py --staged" in precommit
+    assert f"repo: https://github.com/{init.MARKETPLACE}\n    rev: {rev}" in precommit
+    assert "b-hub-test-guard" in precommit and "b-hub-protected-paths" in precommit
 
 
 def test_init_is_idempotent_and_preserves_user_files(repo, capsys):
@@ -136,19 +132,53 @@ def test_init_is_idempotent_and_preserves_user_files(repo, capsys):
     run_init(repo)
     second = capsys.readouterr().out
     assert (repo / ".github/pull_request_template.md").read_text() == "mine\n"
-    settings = json.loads((repo / ".claude/settings.json").read_text())
-    assert settings["permissions"] == {"allow": ["Bash(ls)"]}
+    assert (
+        repo / ".claude/settings.json"
+    ).read_text() == '{"permissions": {"allow": ["Bash(ls)"]}}'
     text = (repo / ".pre-commit-config.yaml").read_text()
-    assert text.startswith("repos:\n  - repo: https://x") and text.count("b-hub-test-guard") == 1
-    assert "kept     .claude/settings.json" in second
+    assert text.startswith("repos:\n  - repo: https://x\n    rev: v1\n")
+    assert text.count("b-hub-test-guard") == 1
     assert "kept     .pre-commit-config.yaml" in second
+    assert "kept     .github/workflows/b-hub-guard.yml" in second
+
+
+def test_init_migrates_a_vendored_repo(repo, capsys):
+    (repo / ".b-hub/scripts").mkdir(parents=True)
+    (repo / ".b-hub/scripts/policy.py").write_text("# old\n")
+    (repo / ".b-hub/VERSION").write_text("0.2.0\n")
+    (repo / ".pre-commit-config.yaml").write_text(
+        "repos:\n  - repo: https://x\n    rev: v1\n" + init.legacy_block(True)
+    )
+    (repo / ".github/workflows").mkdir(parents=True)
+    (repo / ".github/workflows/b-hub-guard.yml").write_text(
+        "run: python .b-hub/scripts/pr_guard.py\n"
+    )
+    run_init(repo)
+    out = capsys.readouterr().out
+    assert not (repo / ".b-hub/scripts").exists() and not (repo / ".b-hub/VERSION").exists()
+    assert "removed  .b-hub/scripts/" in out
+    text = (repo / ".pre-commit-config.yaml").read_text()
+    assert ".b-hub/scripts" not in text and "repo: https://x" in text
+    assert f"rev: v{init.version()}" in text
+    assert (
+        ".b-hub-tool/scripts/pr_guard.py"
+        in (repo / ".github/workflows/b-hub-guard.yml").read_text()
+    )
+
+
+def test_init_bumps_the_pinned_rev(repo):
+    run_init(repo)
+    path = repo / ".pre-commit-config.yaml"
+    path.write_text(path.read_text().replace(f"rev: v{init.version()}", "rev: v0.1.0"))
+    run_init(repo)
+    assert f"rev: v{init.version()}" in path.read_text() and "v0.1.0" not in path.read_text()
 
 
 def test_init_refuses_non_repo(tmp_path):
     assert init.main(["--target", str(tmp_path)]) == 2
 
 
-def test_vendored_scripts_work_standalone(repo):
+def test_plugin_scripts_guard_a_lean_repo(repo):
     run_init(repo)
     (repo / "tests").mkdir()
     (repo / "tests/test_a.py").write_text("def test_a():\n    assert 1\n")
@@ -159,7 +189,7 @@ def test_vendored_scripts_work_standalone(repo):
     )
     git("add", ".", cwd=repo)
     out = subprocess.run(
-        [sys.executable, ".b-hub/scripts/test_guard.py", "--staged"],
+        [sys.executable, str(PLUGIN / "scripts/test_guard.py"), "--staged"],
         cwd=repo, capture_output=True, text=True,
     )  # fmt: skip
     assert out.returncode == 1
@@ -219,7 +249,7 @@ def test_protected_check_only_fails_on_changes_to_protected_paths(repo):
 
     def check():
         return subprocess.run(
-            [sys.executable, ".b-hub/scripts/protected_check.py", "--staged"],
+            [sys.executable, str(PLUGIN / "scripts/protected_check.py"), "--staged"],
             cwd=repo, capture_output=True, text=True,
         )  # fmt: skip
 
@@ -231,13 +261,12 @@ def test_protected_check_only_fails_on_changes_to_protected_paths(repo):
 
 
 # --- Windows-friendliness ---------------------------------------------------------
-def test_init_writes_lf_and_precommit_uses_its_own_python(repo):
+def test_init_writes_lf_and_hooks_use_their_own_python(repo):
     run_init(repo)
-    for rel in [".b-hub/policy.toml", ".claude/settings.json", ".pre-commit-config.yaml"]:
+    for rel in [".b-hub/policy.toml", ".pre-commit-config.yaml", "docs/hubs/BAU.md"]:
         assert b"\r\n" not in (repo / rel).read_bytes(), rel
-    precommit = (repo / ".pre-commit-config.yaml").read_text()
-    assert "language: python" in precommit and "language: system" not in precommit
-    assert (repo / ".b-hub/scripts/bootstrap_github.py").exists()
+    hooks = (PLUGIN / ".pre-commit-hooks.yaml").read_text()
+    assert hooks.count("language: python") == 2 and "language: system" not in hooks
 
 
 def launcher(payload, project, path=None):

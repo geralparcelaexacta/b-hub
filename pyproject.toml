@@ -1,3 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "b-hub"
+version = "0.6.0"
+description = "b-hub guard scripts, installed by pre-commit from this repo."
+requires-python = ">=3.9"
+dependencies = ["tomli>=1.1; python_version < '3.11'"]
+
+[project.scripts]
+b-hub-test-guard = "b_hub.test_guard:main"
+b-hub-protected-check = "b_hub.protected_check:main"
+
+[tool.setuptools]
+package-dir = { "b_hub" = "scripts" }
+packages = ["b_hub"]
+
+[tool.setuptools.package-data]
+b_hub = ["*.toml"]
+
 [tool.ruff]
 line-length = 100
 

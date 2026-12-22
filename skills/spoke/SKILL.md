@@ -5,7 +5,7 @@ description: Execute exactly one Spoke (one Plan step of a Hub, or one [BAU]/[LE
 
 # Spoke: one step, one PR, one pod
 
-**Sources of truth**: `HUB_SPOKE_BLUEPRINT.md` and the policy (`.b-hub/scripts/default-policy.toml` merged with `.b-hub/policy.toml`). Below, `[x]` is a policy key. The gate, dual-layer and self-check rules in the hub skill apply here too.
+**Sources of truth**: `HUB_SPOKE_BLUEPRINT.md` and the policy (`<plugin-root>/scripts/default-policy.toml` merged with `.b-hub/policy.toml`). Below, `[x]` is a policy key. `<plugin-root>` is the path the base rules print as "b-hub plugin root". The gate, dual-layer and self-check rules in the hub skill apply here too.
 
 **Before anything else**: you must be in a git repo with `.b-hub/policy.toml`. If not, run `/b-hub:init` (its Step 0 handles the no-repo case) and come back with the same arguments.
 
@@ -24,7 +24,7 @@ On Windows, write `py -3` where this says `python3`.
    - If one is already open (limit `[wip].per_hub`, or `[wip].perpetual_hub_limit` for an umbrella), resume it instead.
    - **Strategic Hubs**: the Redraw log must have an entry for the last merged step. If it doesn't, do that redraw now (see `close`, step 2) before anything else.
 2. **Overlap check**, before any edit:
-   `python3 .b-hub/scripts/overlap_check.py --hub <slug> <target paths>`
+   `python3 <plugin-root>/scripts/overlap_check.py --hub <slug> <target paths>`
    It compares other branches, worktrees and the `target_paths` of active Hubs. On any overlap, stop and report it: the human decides whether to wait, re-scope or go ahead.
 3. **Issue.**
    - Strategic: `gh issue create --label <[labels].spoke> --label band:<N>`, then link it as a sub-issue of the Hub (REST commands are in the hub skill).
@@ -56,7 +56,7 @@ Run **superpowers:test-driven-development** inside the pod, with these locks:
 6. On a confusing failure, run **superpowers:systematic-debugging** before changing anything.
 
 ## finish: verify, review, PR, merge gate
-1. Run the full `[commands].test`, then `python3 .b-hub/scripts/test_guard.py --base <default-branch>`, then **superpowers:verification-before-completion**.
+1. Run the full `[commands].test`, then `python3 <plugin-root>/scripts/test_guard.py --base <default-branch>`, then **superpowers:verification-before-completion**.
 2. Self-check `[checklists.review]`.
 3. Run each agent in `[bands.N].verifiers` (`pre-merge-reviewer`, `runtime-verifier`). They are read-only. Fix blockers, then re-run that verifier.
 4. Run **superpowers:finishing-a-development-branch** and choose **open a PR**, using `.github/pull_request_template.md`:

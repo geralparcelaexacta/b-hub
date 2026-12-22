@@ -72,16 +72,16 @@ Claude inspects the repo and proposes the test command, languages, protected pat
 | Path | Purpose |
 |---|---|
 | `.b-hub/policy.toml` | This repo's settings. Overrides `scripts/default-policy.toml`. |
-| `.b-hub/scripts/` | Vendored guard scripts that CI and pre-commit run. `init` refreshes them. |
 | `docs/hubs/` | Hub template plus the `[BAU]` and `[LEARN]` Hub docs |
-| `.github/` | PR and issue templates, plus the `b-hub-guard` workflow |
-| `.claude/settings.json` | Enables b-hub and Superpowers for every session in this repo, including cloud sessions |
-| `.pre-commit-config.yaml` | Local hooks: test-weakening guard and protected paths |
+| `.github/` | PR and issue templates, plus the `b-hub-guard` workflow (checks out b-hub at a pinned tag) |
+| `.pre-commit-config.yaml` | b-hub's hooks (test-weakening guard, protected paths), fetched from this repo at a pinned `rev` |
+
+No b-hub code is copied into the project. Rerun `/b-hub:init` after an update to bump the pinned version; repos set up before v0.6.0 are migrated (vendored `.b-hub/scripts/` removed).
 
 Then (Claude offers these):
-- `python3 .b-hub/scripts/bootstrap_github.py` creates the labels and the `[BAU]`/`[LEARN]` issues.
+- `python3 <plugin-root>/scripts/bootstrap_github.py` creates the labels and the `[BAU]`/`[LEARN]` issues.
 - Commit the scaffold.
-- In GitHub settings, require the `b-hub-guard` check on the default branch.
+- Optional, for teams: in GitHub settings, require the `b-hub-guard` check on the default branch.
 
 ## Use
 

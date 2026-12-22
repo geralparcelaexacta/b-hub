@@ -4,7 +4,7 @@ Creates the labels and the perpetual [BAU] / [LEARN] Hub issues (if missing), th
 prints their numbers for the `issue:` field of docs/hubs/BAU.md and docs/hubs/LEARN.md.
 Needs the GitHub CLI (`gh`), signed in. Works on Windows, macOS and Linux.
 
-Usage: python3 .b-hub/scripts/bootstrap_github.py      (Windows: py -3 ...)
+Usage: python3 <b-hub>/scripts/bootstrap_github.py      (Windows: py -3 ...)
 """
 
 from __future__ import annotations

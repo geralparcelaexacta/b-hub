@@ -34,9 +34,10 @@ Run `git rev-parse --show-toplevel`. If it succeeds, skip to step 1. If it fails
 3. **Run** from the repo root:
    `python3 <plugin-root>/scripts/init.py --target . --test-cmd "<cmd>" --lint-cmd "<cmd>" --languages <...> --protected <...> --band3 <...>`
    Show the created / kept / updated report. Existing files are kept; rerun with `--force` only if the human asks.
-4. **GitHub** (ask first; it creates labels and two issues): `python3 .b-hub/scripts/bootstrap_github.py`. Put the printed issue numbers into the `issue:` fields of `docs/hubs/BAU.md` and `docs/hubs/LEARN.md`.
+4. **GitHub** (ask first; it creates labels and two issues): `python3 <plugin-root>/scripts/bootstrap_github.py`. Put the printed issue numbers into the `issue:` fields of `docs/hubs/BAU.md` and `docs/hubs/LEARN.md`.
 5. **Tell the human** what is left for them:
    - Commit the scaffold. It's a `[BAU]` chore.
    - Optional, for teams: in GitHub settings, require the `b-hub-guard` check on the default branch.
-   - Each clone: `pip install pre-commit && pre-commit install`.
+   - Each clone: `pip install pre-commit && pre-commit install`. The hooks are fetched from the b-hub repo at the pinned `rev`.
+   - Nothing of b-hub's code lives in the repo: only `.b-hub/policy.toml`, `docs/hubs/`, `.github/` and `.pre-commit-config.yaml`. Rerunning init after a b-hub update bumps the pinned versions (and migrates repos set up before v0.6.0).
 6. Suggest a first `/b-hub:hub <context>`.

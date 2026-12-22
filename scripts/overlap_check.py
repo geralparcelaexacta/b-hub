@@ -5,7 +5,7 @@ Checks the given paths (files or directory prefixes) against:
   2. uncommitted changes in other git worktrees
   3. target_paths of other active (not concluded) Hub docs
 
-Usage: python3 .b-hub/scripts/overlap_check.py [--hub SLUG] [--base origin/main] PATH...
+Usage: python3 <b-hub>/scripts/overlap_check.py [--hub SLUG] [--base origin/main] PATH...
 Exit 1 if any overlap is found (report it to the human before starting).
 """
 

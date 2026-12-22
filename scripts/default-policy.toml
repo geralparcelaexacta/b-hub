@@ -37,7 +37,7 @@ lint = ""
 languages = ["python", "javascript", "go", "java"]
 # Paths that count as tests even without a test-like file name.
 dirs = ["tests/", "test/", "__tests__/", "spec/"]
-# Never treated as tests (b-hub's own vendored scripts would otherwise match test_*.py).
+# Never treated as tests (b-hub files that would otherwise match test_*.py).
 exclude = [".b-hub/"]
 # A conditional skip is allowed when its condition contains one of these
 # (e.g. skipping a test when gitignored sample data is absent).

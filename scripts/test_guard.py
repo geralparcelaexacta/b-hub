@@ -7,8 +7,8 @@ In test files (by name pattern or test dir), per language, flags:
   - fewer assertions than before
 
 Usage:
-  python3 .b-hub/scripts/test_guard.py --staged           # pre-commit
-  python3 .b-hub/scripts/test_guard.py --base origin/main  # CI / before a PR
+  python3 <b-hub>/scripts/test_guard.py --staged           # pre-commit
+  python3 <b-hub>/scripts/test_guard.py --base origin/main  # CI / before a PR
 Exit 1 with findings. In CI a human may override with the `tests-approved` label.
 """
 

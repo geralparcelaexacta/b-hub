@@ -1,13 +1,13 @@
 """Scaffold b-hub into a target repo. Idempotent: existing files are kept unless --force.
 
-Writes:
-  .b-hub/policy.toml            repo overrides of scripts/default-policy.toml
-  .b-hub/scripts/               vendored guard scripts (CI and pre-commit run these)
+Writes (lean: the guard scripts are never copied into the repo):
+  .b-hub/policy.toml            repo overrides of the plugin's scripts/default-policy.toml
   docs/hubs/                    Hub template + perpetual [BAU] / [LEARN] Hub docs
-  .github/                      PR + issue templates, b-hub-guard workflow
-  .claude/settings.json         enables b-hub + Superpowers for every session in this repo
-  .pre-commit-config.yaml       local hooks: test guard, protected paths
-  .gitignore                    per-Hub worktrees
+  .github/                      PR + issue templates; b-hub-guard workflow pinned to this version
+  .pre-commit-config.yaml       b-hub hooks fetched from the b-hub repo, pinned to this version
+  .gitignore                    Spoke worktree pods
+Migrates repos set up before v0.6.0: removes .b-hub/scripts/ and .b-hub/VERSION and swaps the
+old local pre-commit block for the pinned remote one.
 
 Usage (Windows: `py -3` instead of `python3`):
   python3 <plugin>/scripts/init.py --target . --test-cmd "python -m pytest -q" \
@@ -18,22 +18,20 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
+import shutil
 import sys
 from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parents[1]
 TEMPLATES = PLUGIN / "templates"
-VENDORED = [
-    "policy.py",
-    "test_guard.py",
-    "overlap_check.py",
-    "pr_guard.py",
-    "protected_check.py",
-    "bootstrap_github.py",
-    "default-policy.toml",
-]
 MARKETPLACE = "geralparcelaexacta/b-hub"
-PRECOMMIT_MARK = "b-hub-test-guard"
+WORKFLOW = Path("workflows") / "b-hub-guard.yml"  # plugin-owned: refreshed on every run
+REV_LINE = re.compile(r"(repo: https://github\.com/[^\s]+/b-hub\s*\n\s*rev:\s*)(\S+)")
+
+
+def version() -> str:
+    return json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())["version"]
 
 
 def save(path: Path, text: str) -> None:
@@ -56,7 +54,7 @@ def toml_list(items: list[str]) -> str:
 
 def policy_text(args: argparse.Namespace) -> str:
     return f"""# b-hub policy for this repo. Overrides keys of the plugin's default-policy.toml
-# (vendored at .b-hub/scripts/default-policy.toml). Edit freely.
+# (in the b-hub plugin). Edit freely; tables merge key by key, lists replace.
 
 [commands]
 test = {json.dumps(args.test_cmd)}
@@ -75,7 +73,7 @@ trigger_paths = {toml_list(args.band3)}
 
 def write(path: Path, text: str, force: bool, rep: Report, root: Path) -> None:
     rel = path.relative_to(root).as_posix()
-    if path.exists() and not force:
+    if path.exists() and (not force or path.read_text(encoding="utf-8") == text):
         rep.add("kept", rel)
         return
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -88,61 +86,64 @@ def copy(src: Path, dst: Path, force: bool, rep: Report, root: Path) -> None:
     write(dst, src.read_text(encoding="utf-8"), force, rep, root)
 
 
-def merge_settings(root: Path, rep: Report, marketplace: str) -> None:
-    path = root / ".claude" / "settings.json"
-    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    before = json.dumps(data, sort_keys=True)
-    data.setdefault("extraKnownMarketplaces", {}).setdefault(
-        "b-hub", {"source": {"source": "github", "repo": marketplace}}
+def legacy_block(protected: bool) -> str:
+    """The local pre-commit block written by init before v0.6.0 (it ran vendored scripts)."""
+    dep = """        additional_dependencies: ["tomli; python_version < '3.11'"]\n"""
+    block = (
+        "  - repo: local\n    hooks:\n      - id: b-hub-test-guard\n"
+        '        name: "b-hub: fix the code, not the test"\n'
+        "        entry: python .b-hub/scripts/test_guard.py --staged\n"
+        "        language: python\n" + dep + "        pass_filenames: false\n"
     )
-    enabled = data.setdefault("enabledPlugins", {})
-    enabled.setdefault("b-hub@b-hub", True)
-    enabled.setdefault("superpowers@claude-plugins-official", True)
-    if json.dumps(data, sort_keys=True) == before:
-        rep.add("kept", ".claude/settings.json")
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    existed = path.exists()
-    save(path, json.dumps(data, indent=2) + "\n")
-    rep.add("updated" if existed else "created", ".claude/settings.json")
-
-
-def precommit_block(protected: list[str]) -> str:
-    block = f"""  - repo: local
-    hooks:
-      - id: {PRECOMMIT_MARK}
-        name: "b-hub: fix the code, not the test"
-        entry: python .b-hub/scripts/test_guard.py --staged
-        language: python
-        additional_dependencies: ["tomli; python_version < '3.11'"]
-        pass_filenames: false
-"""
     if protected:
-        block += """      - id: b-hub-protected-paths
-        name: "b-hub: protected paths (.b-hub/policy.toml)"
-        entry: python .b-hub/scripts/protected_check.py --staged
-        language: python
-        additional_dependencies: ["tomli; python_version < '3.11'"]
-        pass_filenames: false
-"""
+        block += (
+            "      - id: b-hub-protected-paths\n"
+            '        name: "b-hub: protected paths (.b-hub/policy.toml)"\n'
+            "        entry: python .b-hub/scripts/protected_check.py --staged\n"
+            "        language: python\n" + dep + "        pass_filenames: false\n"
+        )
     return block
 
 
-def merge_precommit(root: Path, protected: list[str], rep: Report) -> None:
+def precommit_block(marketplace: str, rev: str) -> str:
+    return (
+        f"  - repo: https://github.com/{marketplace}\n    rev: {rev}\n    hooks:\n"
+        "      - id: b-hub-test-guard\n      - id: b-hub-protected-paths\n"
+    )
+
+
+def merge_precommit(root: Path, marketplace: str, rep: Report) -> None:
     path = root / ".pre-commit-config.yaml"
-    if path.exists():
-        text = path.read_text(encoding="utf-8")
-        if PRECOMMIT_MARK in text:
-            rep.add("kept", ".pre-commit-config.yaml")
-            return
-        if not text.endswith("\n"):
-            text += "\n"
-        save(path, text + precommit_block(protected))
-        rep.add("updated", ".pre-commit-config.yaml")
-    else:
+    rev = "v" + version()
+    if not path.exists():
         header = "# Install once per clone: pip install pre-commit && pre-commit install\nrepos:\n"
-        save(path, header + precommit_block(protected))
+        save(path, header + precommit_block(marketplace, rev))
         rep.add("created", ".pre-commit-config.yaml")
+        return
+    text = path.read_text(encoding="utf-8")
+    new = text
+    for legacy in (legacy_block(True), legacy_block(False)):
+        new = new.replace(legacy, "")
+    if REV_LINE.search(new):
+        new = REV_LINE.sub(lambda m: m.group(1) + rev, new)
+    else:
+        new = (new if new.endswith("\n") else new + "\n") + precommit_block(marketplace, rev)
+    if new == text:
+        rep.add("kept", ".pre-commit-config.yaml")
+        return
+    save(path, new)
+    rep.add("updated", ".pre-commit-config.yaml")
+
+
+def remove_legacy(root: Path, rep: Report) -> None:
+    for rel in (".b-hub/scripts", ".b-hub/VERSION"):
+        path = root / rel
+        if path.is_dir():
+            shutil.rmtree(path)
+            rep.add("removed", rel + "/")
+        elif path.exists():
+            path.unlink()
+            rep.add("removed", rel)
 
 
 def merge_gitignore(root: Path, rep: Report) -> None:
@@ -152,7 +153,7 @@ def merge_gitignore(root: Path, rep: Report) -> None:
         rep.add("kept", ".gitignore")
         return
     sep = "" if not text or text.endswith("\n") else "\n"
-    save(path, text + sep + "\n# b-hub: per-Hub worktrees\n.claude/worktrees/\n")
+    save(path, text + sep + "\n# b-hub: Spoke worktree pods\n.claude/worktrees/\n")
     rep.add("updated" if text else "created", ".gitignore")
 
 
@@ -160,20 +161,20 @@ def run(args: argparse.Namespace) -> Report:
     root = Path(args.target).resolve()
     rep = Report()
     write(root / ".b-hub" / "policy.toml", policy_text(args), args.force, rep, root)
-    for name in VENDORED:  # always refresh: the plugin owns these
-        copy(PLUGIN / "scripts" / name, root / ".b-hub" / "scripts" / name, True, rep, root)
-    version = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())["version"]
-    write(root / ".b-hub" / "VERSION", version + "\n", True, rep, root)
+    remove_legacy(root, rep)
 
     for src in sorted((TEMPLATES / "hubs").glob("*.md")):
         copy(src, root / "docs" / "hubs" / src.name, args.force, rep, root)
     for src in sorted((TEMPLATES / "github").rglob("*")):
-        if src.is_file():
-            dst = root / ".github" / src.relative_to(TEMPLATES / "github")
-            copy(src, dst, args.force, rep, root)
+        if not src.is_file():
+            continue
+        rel = src.relative_to(TEMPLATES / "github")
+        text = src.read_text(encoding="utf-8")
+        text = text.replace("__B_HUB_REPO__", args.marketplace)
+        text = text.replace("__B_HUB_REF__", "v" + version())
+        write(root / ".github" / rel, text, args.force or rel == WORKFLOW, rep, root)
 
-    merge_settings(root, rep, args.marketplace)
-    merge_precommit(root, args.protected, rep)
+    merge_precommit(root, args.marketplace, rep)
     merge_gitignore(root, rep)
     return rep
 

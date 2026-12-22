@@ -34,11 +34,11 @@ The gates are in policy `[gates]` and `[bands.N].hub_gates`. Every stage runs it
 ```
 b-hub (plugin)                          each project (written by /b-hub:init)
 ├── HUB_SPOKE_BLUEPRINT.md  this file   ├── .b-hub/policy.toml      repo overrides
-├── SETUP.md                install       ├── .b-hub/scripts/         vendored guards for CI/pre-commit
-├── rules/base.md           always-on     ├── docs/hubs/              BAU.md, LEARN.md, <hub>.md
-├── scripts/default-policy.toml  POLICY   ├── .github/                PR + issue templates, b-hub-guard.yml
-├── skills/ hub, spoke, init              ├── .claude/settings.json   enables both plugins
-├── agents/ pre-merge-reviewer,           └── .pre-commit-config.yaml
+├── SETUP.md                install       ├── docs/hubs/              BAU.md, LEARN.md, <hub>.md
+├── rules/base.md           always-on     ├── .github/                templates, b-hub-guard.yml (pinned)
+├── scripts/default-policy.toml  POLICY   └── .pre-commit-config.yaml b-hub hooks (pinned rev)
+├── skills/ hub, spoke, init
+├── agents/ pre-merge-reviewer,
 │          runtime-verifier (read-only)
 ├── hooks/  SessionStart (rules), PreToolUse (guard)
 ├── scripts/ policy, test_guard, protected_check, overlap_check, pr_guard, init, bootstrap_github

@@ -16,10 +16,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: actions/checkout@v4   # b-hub's guard scripts, pinned (refreshed by /b-hub:init)
+        with:
+          repository: __B_HUB_REPO__
+          ref: __B_HUB_REF__
+          path: .b-hub-tool
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: b-hub invariants (no orphans, WIP, band, tests)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python .b-hub/scripts/pr_guard.py
+        run: python .b-hub-tool/scripts/pr_guard.py
