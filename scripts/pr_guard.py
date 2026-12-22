@@ -43,7 +43,7 @@ def issue(owner: str, repo: str, number: int) -> dict | None:
     out = subprocess.run(
         ["gh", "api", "graphql", "-H", "GraphQL-Features: sub_issues", "-f", f"query={QUERY}",
          "-F", f"o={owner}", "-F", f"r={repo}", "-F", f"n={number}"],
-        capture_output=True, text=True, check=False,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
     )  # fmt: skip
     if out.returncode != 0:
         return None
@@ -52,7 +52,12 @@ def issue(owner: str, repo: str, number: int) -> dict | None:
 
 def changed_files(base: str) -> list[str]:
     out = subprocess.run(
-        ["git", "diff", "--name-only", f"{base}...HEAD"], capture_output=True, text=True, check=True
+        ["git", "-c", "core.quotepath=off", "diff", "--name-only", f"{base}...HEAD"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=True,
     )
     return out.stdout.split()
 

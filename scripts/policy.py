@@ -23,6 +23,8 @@ def repo_root(start: Path | None = None) -> Path:
         ["git", "rev-parse", "--show-toplevel"],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
         cwd=start,
     )
@@ -91,6 +93,8 @@ def default_branch(root: Path) -> str:
         ["git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
         cwd=root,
     )

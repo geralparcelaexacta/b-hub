@@ -182,9 +182,17 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     root = repo_root()
-    cmd = ["git", "diff", "-U0", "--no-color"]
+    cmd = ["git", "-c", "core.quotepath=off", "diff", "-U0", "--no-color"]
     cmd += ["--cached"] if args.staged else [f"{args.base}...HEAD"]
-    diff = subprocess.run(cmd, capture_output=True, text=True, check=True, cwd=root)
+    diff = subprocess.run(
+        cmd,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=True,
+        cwd=root,
+    )
     findings = analyze_diff(diff.stdout, load_policy(root))
     if findings:
         print("Test-weakening guard: fix the code, not the test.")

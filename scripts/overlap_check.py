@@ -22,7 +22,15 @@ from policy import default_branch, load_policy, read_front_matter, repo_root  # 
 
 
 def git(*args: str, cwd: Path | None = None) -> list[str] | None:
-    out = subprocess.run(["git", *args], capture_output=True, text=True, cwd=cwd, check=False)
+    out = subprocess.run(
+        ["git", *args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        cwd=cwd,
+        check=False,
+    )
     return out.stdout.splitlines() if out.returncode == 0 else None
 
 
@@ -44,7 +52,7 @@ def in_flight(root: Path, base: str, hub: str | None) -> dict[str, list[str]]:
             continue
         if hub and re.search(rf"(^|/){re.escape(hub)}-s\d", name):  # this Hub's own Spokes
             continue
-        files = git("diff", "--name-only", f"{base}...{ref}", cwd=root)
+        files = git("-c", "core.quotepath=off", "diff", "--name-only", f"{base}...{ref}", cwd=root)
         sources[f"branch {ref}"] = files if files is not None else ["<unknown: shallow clone?>"]
 
     for line in git("worktree", "list", "--porcelain", cwd=root) or []:

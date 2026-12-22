@@ -29,7 +29,14 @@ PERPETUAL = [
 
 
 def gh(*args: str) -> str:
-    out = subprocess.run(["gh", *args], capture_output=True, text=True, check=True)
+    out = subprocess.run(
+        ["gh", *args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=True,
+    )
     return out.stdout.strip()
 
 

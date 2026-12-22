@@ -39,7 +39,7 @@ def pin(marketplace: str) -> str:
         return os.environ["B_HUB_REV"]
     out = subprocess.run(
         ["git", "ls-remote", f"https://github.com/{marketplace}", "refs/heads/main"],
-        capture_output=True, text=True, check=False, timeout=60,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, timeout=60,
     )  # fmt: skip
     sha = out.stdout.split()[0] if out.returncode == 0 and out.stdout.strip() else ""
     if not sha:

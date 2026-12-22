@@ -346,3 +346,38 @@ def test_bootstrap_creates_labels_and_only_missing_issues(tmp_path):
     creates = [c for c in calls if c[:2] == ["issue", "create"]]
     assert len(creates) == 1 and "[LEARN] Experiments and spikes" in creates[0]
     assert "#7" in out.stdout and "#12" in out.stdout
+
+
+# --- non-ASCII paths (Windows decodes git output as cp1252 unless told otherwise) ----
+def test_every_subprocess_call_decodes_utf8():
+    import ast
+
+    for path in [*(PLUGIN / "scripts").glob("*.py"), PLUGIN / "hooks/guard.py"]:
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "run":
+                kw = {k.arg: k.value for k in node.keywords}
+                if "text" in kw:
+                    enc = kw.get("encoding")
+                    assert isinstance(enc, ast.Constant) and enc.value == "utf-8", (
+                        f"{path.name}:{node.lineno} decodes with the locale encoding"
+                    )
+
+
+def test_guards_work_in_an_accented_folder_with_accented_files(tmp_path):
+    root = tmp_path / "Reconciliação"
+    root.mkdir()
+    git("init", "-q", "-b", "main", cwd=root)
+    git("config", "user.email", "t@t", cwd=root)
+    git("config", "user.name", "t", cwd=root)
+    assert init.main(["--target", str(root), "--protected", "legacy/"]) == 0
+    (root / "legacy").mkdir()
+    (root / "legacy/conciliação.py").write_text("x = 1\n", encoding="utf-8")
+    git("add", ".", cwd=root)
+    git("commit", "-qm", "base", cwd=root)
+    (root / "legacy/conciliação.py").write_text("x = 2\n", encoding="utf-8")
+    git("add", ".", cwd=root)
+    out = subprocess.run(
+        [sys.executable, str(PLUGIN / "scripts/protected_check.py"), "--staged"],
+        cwd=root, capture_output=True, text=True, encoding="utf-8",
+    )  # fmt: skip
+    assert out.returncode == 1 and "legacy/conciliação.py" in out.stdout

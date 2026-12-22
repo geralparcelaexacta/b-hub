@@ -24,9 +24,17 @@ def main(argv: list[str] | None = None) -> int:
 
     root = repo_root()
     protected = load_policy(root)["guards"]["protected_paths"]
-    cmd = ["git", "diff", "--name-only"]
+    cmd = ["git", "-c", "core.quotepath=off", "diff", "--name-only"]
     cmd += ["--cached"] if args.staged else [f"{args.base}...HEAD"]
-    changed = subprocess.run(cmd, capture_output=True, text=True, check=True, cwd=root)
+    changed = subprocess.run(
+        cmd,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=True,
+        cwd=root,
+    )
     hits = [f for f in changed.stdout.split() if any(f.startswith(p) for p in protected)]
     if hits:
         print("These paths are protected by .b-hub/policy.toml [guards]:")
