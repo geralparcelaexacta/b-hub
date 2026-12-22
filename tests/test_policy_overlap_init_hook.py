@@ -380,6 +380,7 @@ def test_guards_work_in_an_accented_folder_with_accented_files(tmp_path):
     out = subprocess.run(
         [sys.executable, str(PLUGIN / "scripts/protected_check.py"), "--staged"],
         cwd=root, capture_output=True, text=True, encoding="utf-8",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},  # Windows pipes default to cp1252
     )  # fmt: skip
     assert out.returncode == 1 and "legacy/conciliação.py" in out.stdout
 

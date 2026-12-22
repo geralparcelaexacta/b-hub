@@ -3,7 +3,8 @@
 # Finds a real Python 3.9+: python3, python, or the Windows "py -3" launcher.
 # The version probe also skips the Microsoft Store "python3" alias stub.
 # Without Python the guard is skipped (exit 0) rather than blocking work.
-HERE="${BASH_SOURCE[0]%/*}"
+SRC="${BASH_SOURCE[0]//\\//}"  # Windows: backslashes to slashes
+HERE="${SRC%/*}"
 for cand in "python3" "python" "py -3"; do
   # shellcheck disable=SC2086  # "py -3" must split into command + flag
   if $cand -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1; then
