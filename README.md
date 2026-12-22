@@ -87,14 +87,15 @@ Then (Claude offers these):
 
 | Command | What it does |
 |---|---|
-| `/b-hub:hub <context>` | Kick off a Hub: Intent → **gate** → `spec` → `plan`, with gates per Band (`[bands.N].gates`) and a self-check per stage |
-| `/b-hub:spoke next <hub>` | Redraw the plan, check overlap, then create one sub-issue and worktree, then work test-first |
-| `/b-hub:spoke finish` | Verify, independent review by Band, open the PR |
-| `/b-hub:hub close` | Write the Conclusion, clean up the worktree, close the issue, apply the 2x rule |
+| `/b-hub:hub <context>` | New Hub: Intent → **gate** → Spec → Plan (gates per Band), with a self-check per stage. `--brainstorm` for interactive, `--quick` for a one-shot capture |
+| `/b-hub:hub bau\|learn <context>` | A chore or experiment under a perpetual umbrella (Intent gate, then the Spoke's Plan gate) |
+| `/b-hub:spoke next <hub>\|<issue#>` | Overlap check, sub-issue, worktree pod, Spoke plan and **model/effort gate** |
+| `/b-hub:spoke finish` | Verify, independent review by Band, PR, **merge gate** |
+| `/b-hub:spoke close` | After merge: tick the step, redraw the Plan, remove the pod |
+| `/b-hub:hub <slug> close` | Conclusion & Learnings, 2x rule, toil harvest, cleanup |
 | `/b-hub:hub promote <#>` / `demote <#>` | Fix a wrong size estimate |
 | `CHATONLY` `CASTANET` `DEBRIEF` `RECAP` | Shorthands defined in `rules/base.md`, loaded into every session |
 
-Small chores need no ceremony: say "BAU chore, skip brainstorming".
 
 ## What is enforced, not just asked
 

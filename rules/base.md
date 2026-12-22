@@ -29,5 +29,5 @@ End every turn that changed files, ran commands or finished multi-step work with
 When the same mistake, correction or surprise happens a **second** time (in this session, or recorded in a Hub's Conclusion), stop and propose the smallest deterministic guard, in this order of preference:
 lint rule → test → pre-commit/CI check → hook → one line in `CLAUDE.md` or `.claude/rules/`. A new reusable procedure becomes a skill.
 - Once is a note only.
-- A manual sequence run 3+ times becomes a script or hook.
+- A manual sequence repeated `[harvest].min_repeats`+ times (policy) becomes a script, digest or hook.
 - Propose first. Change only after approval, as one `[BAU]` Spoke.

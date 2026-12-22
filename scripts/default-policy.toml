@@ -4,8 +4,14 @@
 [structure]
 hubs_dir = "docs/hubs"
 perpetual_hubs = ["[BAU]", "[LEARN]"]   # issue-title prefixes of the umbrella Hubs
-worktrees_dir = ".claude/worktrees"     # one worktree per active Hub, removed at Conclusion
-spoke_branch = "spoke/{hub}-s{step}-{slug}"
+worktrees_dir = ".claude/worktrees"     # one worktree ("pod") per open Spoke, removed when it closes
+spoke_branch = "spoke/{hub}-s{step}-{slug}"   # perpetual Hubs use the issue number as {step}
+hub_doc_updates = "direct"              # Hub-doc-only commits (tick, redraw, conclusion): "direct" to the
+                                        # default branch (solo), or "pr" for a docs-only PR (teams)
+
+[isolation]
+# Tier 1 = a branch in the main checkout. Tier 2 = a dedicated worktree pod per Spoke.
+required_tier = 2
 
 [labels]
 hub = "hub"
@@ -38,45 +44,55 @@ exclude = [".b-hub/"]
 allowed_skip_conditions = [".exists()", ".is_dir()"]
 
 [gates]
-# Human gates. "intent" is always gated (the Band is unknown until Spec).
-# Other stages are gated only if listed in the Hub's [bands.N].gates; otherwise
-# Claude runs the stage's [checklists] self-check, shows it in the brief and continues.
-always = ["intent"]
+# Human gates. Everything else is a self-check: Claude runs the stage's checklist, shows it
+# in the brief and continues. A gate passes only on an explicit approval word; anything
+# else is feedback, so revise and ask again once (no nagging, no running ahead).
+approval_words = ["ok", "go", "approve", "approved", "lgtm", "sim"]
+hub = ["intent"]                        # plus the Hub's [bands.N].hub_gates
+spoke_strategic = ["plan", "merge"]     # Intent and Spec already live on the parent Hub
+spoke_perpetual = ["intent", "plan", "merge"]   # [BAU]/[LEARN] chores have no Hub doc
 
 [checklists]
-# Self-check run before leaving each stage. Every item must be ticked or explained.
-intent = [
-  "Repo inspected first: nothing asked that the repo already answers",
-  "Plain language: no file paths or code symbols",
-  "Problem, outcome, affected users/systems and constraints stated",
-  "At most [intent].max_questions open questions, each with a recommended default",
-]
-spec = [
-  "Every Definition-of-Done item is testable",
-  "target_paths listed",
-  "Band chosen with reasoning; [bands.3].trigger_paths checked",
-  "Contradictions with repo conventions escalated, not coded around",
-]
-plan = [
-  "Each step is one PR with a measurable proof",
-  "3-question risk interrogation answered",
-  "Routing scored on the 4 [routing].axes",
-  "Stranger Clarity Check passed: a fresh session could run the next step from the doc alone",
-]
-review = [
-  "Baseline and final test counts recorded",
-  "New tests failed on behaviour before the fix",
-  "No weakened, skipped or deleted tests",
-  "Diff matches the Plan step, or the Plan was updated in the same PR",
-  "Human Review Level set from complexity, not from review rounds",
-]
+# Self-checks by stage. Each item is ticked, or waived in the brief as "waive <id>: <reason>".
+intent.I1 = "Repo inspected first: nothing asked that the repo already answers"
+intent.I2 = "Plain language: zero file paths or code symbols"
+intent.I3 = "Problem, outcome, affected users/systems and constraints stated"
+intent.I4 = "2 to [intent].max_questions sharp questions, each with a recommended default (or brainstorm chosen)"
+spec.S1 = "Every Definition-of-Done item is testable"
+spec.S2 = "target_paths listed"
+spec.S3 = "Band chosen with reasoning; [bands.3].trigger_paths checked"
+spec.S4 = "Contradictions with repo conventions escalated, not coded around"
+plan.P1 = "Each step is one PR with a measurable proof"
+plan.P2 = "3-question risk interrogation answered"
+plan.P3 = "Routing scored on the 4 [routing].axes"
+plan.P4 = "Stranger Clarity Check: a fresh session could run the next step from the doc alone"
+spoke_plan.K1 = "Scope fits one PR; proof of done is measurable"
+spoke_plan.K2 = "Target paths listed; overlap check clean"
+spoke_plan.K3 = "Isolation at [isolation].required_tier verified"
+spoke_plan.K4 = "Routing scored on the 4 [routing].axes and confirmed by the human"
+spoke_plan.K5 = "First failing test named"
+review.R1 = "Baseline and final test counts recorded"
+review.R2 = "New tests failed on behaviour before the fix"
+review.R3 = "No weakened, skipped or deleted tests"
+review.R4 = "Diff matches the Plan step, or the Plan was updated in the same PR"
+review.R5 = "Human Review Level set from complexity, not from review rounds"
+conclusion.C1 = "Shipped vs Definition of Done, with measured proof"
+conclusion.C2 = "Deviations from the Plan explained"
+conclusion.C3 = "Follow-ups filed as Hubs or [BAU]/[LEARN] Spokes"
+conclusion.C4 = "2x-rule candidates and toil harvest ([harvest]) listed"
+conclusion.C5 = "Worktrees and merged branches removed"
+
+[harvest]
+# Stage 6. Flag work that should stop being manual.
+min_repeats = 3                         # a manual sequence seen this often is a candidate
+kinds = ["scheduled script or GitHub Action", "proactive digest (issue or summary on a schedule)", "deterministic lint rule or hook"]
 
 [guards]
 protected_paths = []                    # e.g. ["old_code/", "data/"]; edits are denied
 
 [bands.1]
 name = "Mechanical / docs"
-gates = ["merge"]
+hub_gates = []
 tests = "existing suite green"
 verifiers = []
 flake_reruns = 0
@@ -84,7 +100,7 @@ rollback = "git revert"
 
 [bands.2]
 name = "Standard feature / fix"
-gates = ["plan", "merge"]           # the plan gate shows Spec and Plan together
+hub_gates = ["plan"]                # the plan gate shows Spec and Plan together
 tests = "failing test first; regression test for every confirmed bug"
 verifiers = ["pre-merge-reviewer"]
 flake_reruns = 3
@@ -92,7 +108,7 @@ rollback = "git revert"
 
 [bands.3]
 name = "High risk / cross-cutting / external boundary"
-gates = ["spec", "plan", "merge"]
+hub_gates = ["spec", "plan"]
 tests = "failing test first; real-data tests where available"
 verifiers = ["pre-merge-reviewer", "runtime-verifier"]
 flake_reruns = 5

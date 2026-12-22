@@ -3,20 +3,21 @@
 Shared memory for fresh chats: what this workflow is, what it is built on, and what never changes. Details live in the files linked here; change those, not this summary, unless a decision changes.
 
 ## Model
-- **Hub**: one multi-PR initiative. One living doc `docs/hubs/<slug>.md` (Intent → Spec → Plan → Conclusion) and one GitHub parent issue labelled `hub`.
-- **Spoke**: one Plan step, which is one branch, one worktree, one PR and one sub-issue of its Hub.
+- **Hub**: one multi-PR initiative. One living doc `docs/hubs/<slug>.md` (1. Intent → 2. Spec "The Pair" → 3. Plan → 4. Conclusion & Learnings) and one GitHub parent issue labelled `hub`.
+- **Spoke**: one Plan step, which is one branch, one worktree pod, one PR and one sub-issue of its Hub.
 - **[BAU]** (routine chores) and **[LEARN]** (experiments) are perpetual Hubs. Small work goes under them, so no Spoke is an orphan.
 - **Promote / demote**: a Spoke that outgrows one PR becomes a Hub, and a Hub that fits in one PR becomes a Spoke.
 
 ## Lifecycle
 ```
-/b-hub:hub <context>   Intent ──gate──► Spec ─(gate?)─► Plan ─(gate?)─►
-/b-hub:spoke next      redraw · overlap check · issue · route · worktree · TDD
-/b-hub:spoke finish    tests + guard · review checklist · verifiers · PR ──merge gate──►
-                       (repeat per step)
-/b-hub:hub close       Conclusion · cleanup · 2x rule
+/b-hub:hub <context>       Intent ──gate──► Spec ─(gate?)─► Plan ─(gate?)─►   (--quick parks at Intent)
+/b-hub:hub bau|learn <c>   Intent ──gate──►                                    (perpetual chore)
+/b-hub:spoke next          overlap · issue · pod (tier 2) · spoke plan + routing ──plan gate──► TDD
+/b-hub:spoke finish        tests + guard · review checklist · verifiers · PR ──merge gate──►
+/b-hub:spoke close         tick step · redraw Plan (mandatory) · remove pod     (repeat per step)
+/b-hub:hub <slug> close    Conclusion & Learnings · 2x rule · toil harvest · cleanup
 ```
-The Intent gate and the merge gate always apply. Other gates depend on the Band, and each stage runs its own self-check (see Policy).
+The gates are in policy `[gates]` and `[bands.N].hub_gates`. Every stage runs its own `[checklists]` self-check; an item is either ticked or marked `waive <id>: <reason>`. A gate passes only on an approval word.
 
 ## Stack (adopted, not built)
 | Need | Tool |
@@ -46,8 +47,10 @@ b-hub (plugin)                          each project (written by /b-hub:init)
 
 ## Policy (single source)
 `scripts/default-policy.toml`, merged key by key with a repo's `.b-hub/policy.toml`. It holds:
-- **Risk Bands 1/2/3**: gates, tests, verifiers, flake reruns, rollback, Band 3 trigger paths.
-- **Stage self-check checklists**: intent, spec, plan, review.
+- **Gates**: Hub, strategic Spoke and perpetual Spoke, plus the approval words.
+- **Risk Bands 1/2/3**: Hub gates, tests, verifiers, flake reruns, rollback, Band 3 trigger paths.
+- **Stage self-check checklists** with ids: intent, spec, plan, spoke_plan, review, conclusion.
+- **Isolation tier** and **toil harvest** settings.
 - **Routing rubric**: 4 axes scored 1–3 → model and effort.
 - **Human review levels**: H1 brief sign-off · H2 guided diff walkthrough · H3 peer review.
 - WIP limits, protected paths, the test-guard config and labels.

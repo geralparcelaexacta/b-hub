@@ -1,39 +1,88 @@
 ---
 name: spoke
-description: Execute exactly one step of a Hub plan (or one [BAU]/[LEARN] chore) as one PR. Use for /b-hub:spoke next|finish, or whenever code is about to change in a b-hub repo. Enforces WIP=1, plan redraw after each merge, overlap check, worktree isolation, hard TDD and independent review.
+description: Execute exactly one Spoke (one Plan step of a Hub, or one [BAU]/[LEARN] chore) as one PR in its own worktree pod. Use for /b-hub:spoke next|finish|close, or whenever code is about to change in a b-hub repo. Covers the WIP check, overlap check, isolation, the model/effort gate, the bridge to the inner TDD loop, and updating the Hub after merge.
 ---
 
-# Spoke: one step, one PR, one at a time
+# Spoke: one step, one PR, one pod
 
-**Before anything else**, check that you are in a git repo with `.b-hub/policy.toml`. If not, run `/b-hub:init` (its Step 0 handles the no-repo case), then come back with the same arguments.
-- **No orphans**: every Spoke is a sub-issue of a Hub, `[BAU]` or `[LEARN]`.
-- **Superpowers**: run its skills for the craft, but execute **only this step**. Never the remaining plan.
+**Sources of truth**: `HUB_SPOKE_BLUEPRINT.md` and the policy (`.b-hub/scripts/default-policy.toml` merged with `.b-hub/policy.toml`). Below, `[x]` is a policy key. The gate, dual-layer and self-check rules in the hub skill apply here too.
 
-**Python command.** The scripts below are written as `python3 …`. On Windows, use `py -3 …` (or `python …`) instead.
+**Before anything else**: you must be in a git repo with `.b-hub/policy.toml`. If not, run `/b-hub:init` (its Step 0 handles the no-repo case) and come back with the same arguments.
 
-## next <hub-slug>: materialize exactly one step
-1. **WIP**: list the Hub's open sub-issues. If one is open, resume it instead of starting another (limit `[wip].per_hub`; `[wip].perpetual_hub_limit` for `[BAU]`/`[LEARN]`).
-2. **Redraw** (from Step 2 on): read what actually merged: the merged PR, `git log`, test counts, surprises. Redraw the remaining `[Step N+1..K]` in the Hub doc to fit reality (add, drop, split, reorder) and note it in the *Redraw log*. The redraw is the first commit of the new Spoke branch.
-3. **Overlap**: `python3 .b-hub/scripts/overlap_check.py --hub <slug> <this step's target paths>`. On any overlap, stop and report it to the human.
-4. **Issue**: `gh issue create --label spoke --label band:<N>`, with a brief on top and the step inside `<details>`. Link it as a sub-issue (see the hub skill).
-5. **Route**: state the recommended model and effort from the step's `[routing]` score. If it differs from the current session, say so and let the human switch.
-6. **Isolate**: run **superpowers:using-git-worktrees** with one worktree per Hub at `<worktrees_dir>/<slug>` and branch `spoke/<slug>-s<N>-<short>`. Work only there.
+On Windows, write `py -3` where this says `python3`.
 
-## Inner loop: hard-locked TDD
-Run **superpowers:test-driven-development**, plus these rules:
-1. **Baseline**: run `[commands].test` before any change and record the summary line for the PR.
-2. **Red**: the new test must compile or import, run, and fail **on behaviour** (an assertion), not on a syntax, import or fixture error. Show the failure.
-3. **Green**: change production code only. **Fix the code, not the test.** Never skip, xfail, focus, delete or loosen a test to go green. The b-hub hook asks the human if you try, and CI blocks it without `tests-approved`.
-4. **Flakiness** (Band 2/3): re-run each new test `[bands.N].flake_reruns` times. It must pass every run.
-5. **Detours**: if the implementation departs from the Plan step, update the Hub's Plan in the same PR and say so in the brief.
+## Usage
+```
+/b-hub:spoke next <hub-slug>     next Plan step of a strategic Hub (gates: [gates].spoke_strategic)
+/b-hub:spoke next <issue#>       a [BAU]/[LEARN] chore filed by /b-hub:hub bau|learn ([gates].spoke_perpetual)
+/b-hub:spoke finish              verify, review, open the PR, then the merge gate
+/b-hub:spoke close               after merge: update the Hub, redraw, remove the pod
+```
+
+## next: prepare, then pause
+1. **Parent and WIP.** List the parent's open sub-issues.
+   - If one is already open (limit `[wip].per_hub`, or `[wip].perpetual_hub_limit` for an umbrella), resume it instead.
+   - **Strategic Hubs**: the Redraw log must have an entry for the last merged step. If it doesn't, do that redraw now (see `close`, step 2) before anything else.
+2. **Overlap check**, before any edit:
+   `python3 .b-hub/scripts/overlap_check.py --hub <slug> <target paths>`
+   It compares other branches, worktrees and the `target_paths` of active Hubs. On any overlap, stop and report it: the human decides whether to wait, re-scope or go ahead.
+3. **Issue.**
+   - Strategic: `gh issue create --label <[labels].spoke> --label band:<N>`, then link it as a sub-issue of the Hub (REST commands are in the hub skill).
+   - Perpetual: the issue already exists. Add the Band label.
+4. **Pod (isolation tier `[isolation].required_tier`).** Run **superpowers:using-git-worktrees**:
+   - Create the worktree at `<[structure].worktrees_dir>/<hub>-s<N>`, on branch `[structure].spoke_branch`, from the up-to-date default branch.
+   - Then **verify**. All three must hold, or stop:
+     - `git rev-parse --show-toplevel` is that pod path;
+     - `git branch --show-current` is the Spoke branch, not the default branch;
+     - `git status --porcelain` is empty.
+   - From here on, edit only inside the pod.
+5. **Spoke plan**, dual-layer, in the issue body:
+   - the step, target paths and measurable proof;
+   - the first failing test;
+   - the routing: score each of `[routing].axes` with `[routing.rubric]`, take the highest score and map it to `[routing.score.N]`.
+   - Perpetual chores: this is their whole Plan. Strategic Spokes: refine the Hub's step, don't repeat it.
+6. Self-check `[checklists.spoke_plan]`.
+7. **Plan gate: pause.** In the brief, recommend: *"Model **X**, effort **Y**, because <highest-scoring axis>."* If the current session differs, say how to switch (`/model`, effort setting). Wait for an approval word. If the human chooses another model or effort, record it in the issue and go on.
+
+## Inner loop: bridge to Superpowers
+Run **superpowers:test-driven-development** inside the pod, with these locks:
+1. **Baseline**: run `[commands].test` before any change and keep its summary line.
+2. **Red**: the new test runs and fails **on behaviour** (an assertion), not on an import, syntax or fixture error. Show the failure.
+3. **Green**: change production code only. **Fix the code, not the test.**
+   - The b-hub hook asks the human before any weakening.
+   - CI blocks weakening without `[labels].tests_approved`.
+4. **Flakiness**: re-run each new test `[bands.N].flake_reruns` times. It must pass every run.
+5. **Detours**: if the work departs from the plan, update the plan (the Hub doc, or the issue for a chore) in the same PR, and say so in the brief.
 6. On a confusing failure, run **superpowers:systematic-debugging** before changing anything.
 
-## finish
+## finish: verify, review, PR, merge gate
 1. Run the full `[commands].test`, then `python3 .b-hub/scripts/test_guard.py --base <default-branch>`, then **superpowers:verification-before-completion**.
-2. Run `[checklists.review]` and put it, ticked, in the PR. Then do an independent review per `[bands.N].verifiers`: dispatch the `pre-merge-reviewer` agent (Band 2+) and the `runtime-verifier` agent (Band 3). Fix blockers, then re-run that verifier.
-3. Run **superpowers:finishing-a-development-branch** and choose **open a PR**, using `.github/pull_request_template.md`:
-   - brief on top and `Closes #<spoke>`
-   - Band label and the reviewer's Human Review Level (`[human_review]`). The merge is the human's gate in every Band
-   - test counts before → after
-   - Band 3: a one-command rollback, rehearsed, with its box ticked
-4. After merge: `/b-hub:spoke next <slug>` (redraw first), or `/b-hub:hub close` when the Plan is done.
+2. Self-check `[checklists.review]`.
+3. Run each agent in `[bands.N].verifiers` (`pre-merge-reviewer`, `runtime-verifier`). They are read-only. Fix blockers, then re-run that verifier.
+4. Run **superpowers:finishing-a-development-branch** and choose **open a PR**, using `.github/pull_request_template.md`:
+   - brief, then `Closes #<spoke>`;
+   - Band label;
+   - Human Review Level from `[human_review]`, as set by the reviewer;
+   - test counts before → after;
+   - the ticked review checklist;
+   - Band 3 only: `[bands.3].rollback`, rehearsed.
+5. **Merge gate.** Ask once for the review at the given H level. Merge only on an approval word: `gh pr merge <#> --squash --delete-branch`, or the human merges it.
+
+## close: after the merge
+1. **Confirm**: `gh pr view <#> --json state,mergeCommit` shows `MERGED`.
+2. **Update the parent** (mandatory). Commit only under `docs/hubs/`, using `[structure].hub_doc_updates`.
+   - **Strategic**:
+     - tick `[Step N]` with its proof (PR number, test counts);
+     - **redraw** `[Step N+1..K]` from what actually merged (add, drop, split or reorder);
+     - add one line to the Redraw log: "after Step N: changed … because …".
+   - **[LEARN]**: add the finding to `LEARN.md`, one line.
+   - **[BAU]**: nothing beyond the closed issue.
+3. **Clean up the pod**. Run these from the main checkout:
+   1. `git worktree remove <pod>`
+   2. `git branch -D <branch>`. Squash merges need `-D`.
+   3. `git pull`
+   4. If the remote branch survived, run `git push origin --delete <branch>`. If that is refused, tell the human.
+4. **Next**:
+   - steps left: `/b-hub:spoke next <slug>`;
+   - Plan done: `/b-hub:hub <slug> close`;
+   - painful Spoke: apply the 2x rule now; don't wait for the Hub to close.

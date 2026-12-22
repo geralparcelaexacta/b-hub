@@ -46,5 +46,16 @@ _Plain language only: no file paths, no code names._
 
 </details>
 
-## 4. Conclusion
-_Filled at /hub close._ Shipped · measured proof · deviations from Plan · follow-ups · 2x-rule candidates.
+## 4. Conclusion & Learnings
+> **Brief:** what shipped and what we learned (plain language, ≤ 8 lines).
+
+<details><summary>Technical detail</summary>
+
+- **Shipped vs DoD** (measured proof):
+- **Deviations from Plan** (and why):
+- **Follow-ups** (new Hubs, [BAU]/[LEARN] issues):
+- **Learnings / 2x-rule candidates:**
+- **Toil harvest** (candidate → occurrences → kind → trigger → file):
+- **Self-check:** C1 … C5 (or `waive <id>: <reason>`)
+
+</details>
