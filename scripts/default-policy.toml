@@ -66,13 +66,13 @@ plan.P1 = "Each step is one PR with a measurable proof"
 plan.P2 = "3-question risk interrogation answered"
 plan.P3 = "Routing scored on the 4 [routing].axes"
 plan.P4 = "Stranger Clarity Check: a fresh session could run the next step from the doc alone"
-spoke_plan.K1 = "Scope fits one PR; proof of done is measurable"
+spoke_plan.K1 = "Scratch plan has every section [bands.N].scratch_plan lists; scope fits one PR"
 spoke_plan.K2 = "Target paths listed; overlap check clean"
 spoke_plan.K3 = "Isolation at [isolation].required_tier verified"
 spoke_plan.K4 = "Routing scored on the 4 [routing].axes and confirmed by the human"
 spoke_plan.K5 = "First failing test named"
 review.R1 = "Baseline and final test counts recorded"
-review.R2 = "New tests failed on behaviour before the fix"
+review.R2 = "VALID_RED shown (fails on [tdd].red_must_fail_on); tdd_lock.py check clean or each change explained"
 review.R3 = "No weakened, skipped or deleted tests"
 review.R4 = "Diff matches the Plan step, or the Plan was updated in the same PR"
 review.R5 = "Human Review Level set from complexity, not from review rounds"
@@ -90,9 +90,21 @@ kinds = ["scheduled script or GitHub Action", "proactive digest (issue or summar
 [guards]
 protected_paths = []                    # e.g. ["old_code/", "data/"]; edits are denied
 
+[tdd]
+# Inner loop phases: VALID_RED -> GREEN -> REFACTOR & VERIFY (see the spoke skill).
+# State lives in the pod's git dir (<git-dir>/b-hub/), never in the repo.
+lock_file = "green.lock"                # while present, the hook denies edits to test files
+baseline_file = "red_baseline.diff"     # test diff snapshotted at VALID_RED
+red_must_fail_on = "assertion"          # not on syntax, import, collection or fixture errors
+# Scratch-plan sections a Spoke plan must have, per Band (names used in [bands.N].scratch_plan):
+# files = files that change, order = order of work, risks = 3-question risk interrogation,
+# proof = quantifiable proof of done, stranger = Stranger Clarity Check.
+
 [bands.1]
 name = "Mechanical / docs"
 hub_gates = []
+tdd = "suite"                           # no new behaviour: the existing suite stays green
+scratch_plan = ["files", "proof"]
 tests = "existing suite green"
 verifiers = []
 flake_reruns = 0
@@ -103,7 +115,9 @@ name = "Standard feature / fix"
 hub_gates = ["plan"]                # the plan gate shows Spec and Plan together
 tests = "failing test first; regression test for every confirmed bug"
 verifiers = ["pre-merge-reviewer"]
-flake_reruns = 3
+tdd = "red-green"                       # VALID_RED, lock, GREEN, REFACTOR & VERIFY
+scratch_plan = ["files", "order", "proof", "stranger"]
+flake_reruns = 3                        # each newly added test, consecutive passes
 rollback = "git revert"
 
 [bands.3]
@@ -111,7 +125,9 @@ name = "High risk / cross-cutting / external boundary"
 hub_gates = ["spec", "plan"]
 tests = "failing test first; real-data tests where available"
 verifiers = ["pre-merge-reviewer", "runtime-verifier"]
-flake_reruns = 5
+tdd = "red-green"
+scratch_plan = ["files", "order", "risks", "proof", "stranger"]
+flake_reruns = 3
 rollback = "one-command rollback written in the PR and rehearsed once before merge"
 trigger_paths = []                      # any change here forces Band 3; init fills it
 
@@ -140,5 +156,21 @@ H2 = "Guided diff walkthrough: Claude walks you through the core hunks and why e
 H3 = "Peer review: an independent review from a fresh session (pre-merge-reviewer, plus runtime-verifier), then you run the changed flow yourself. Any Band 3."
 
 [review]
+# pre-merge-reviewer: three passes, run in order, each finished before the next.
+passes = [
+  "Pass 1: Bugs",
+  "Pass 2: Security & Governance",
+  "Pass 3: Spec alignment, RED-diff integrity, doc staleness, operational toil",
+]
 max_nits = 5
-passes = ["bugs", "security_and_governance", "spec_and_test_integrity"]
+verdicts = ["READY TO MERGE", "CHANGES REQUIRED"]   # exactly one, alone on the last line
+report_file = "REVIEW.md"               # saved by the parent session in <git-dir>/b-hub/
+walkthrough_levels = ["H2", "H3"]       # these levels get a Guided Diff Walkthrough in <details>
+
+[agents.test_debugger]
+# Absorbs verbose test/build output so the main session sees only the diagnosis.
+classes = ["Production Bug", "Fixture Defect", "Dependency", "Flaky"]
+
+[agents.runtime_verifier]
+tokens = ["VERIFIED", "BEHAVIOR MISMATCH"]
+neighbour_flows = 2

@@ -3,6 +3,7 @@ import os
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -358,9 +359,9 @@ def test_every_subprocess_call_decodes_utf8():
                 kw = {k.arg: k.value for k in node.keywords}
                 if "text" in kw:
                     enc = kw.get("encoding")
-                    assert isinstance(enc, ast.Constant) and enc.value == "utf-8", (
-                        f"{path.name}:{node.lineno} decodes with the locale encoding"
-                    )
+                    assert (
+                        isinstance(enc, ast.Constant) and enc.value == "utf-8"
+                    ), f"{path.name}:{node.lineno} decodes with the locale encoding"
 
 
 def test_guards_work_in_an_accented_folder_with_accented_files(tmp_path):
@@ -381,3 +382,60 @@ def test_guards_work_in_an_accented_folder_with_accented_files(tmp_path):
         cwd=root, capture_output=True, text=True, encoding="utf-8",
     )  # fmt: skip
     assert out.returncode == 1 and "legacy/conciliação.py" in out.stdout
+
+
+# --- TDD lock (VALID_RED -> GREEN -> REFACTOR) -------------------------------------
+def tdd(repo, cmd):
+    return subprocess.run(
+        [sys.executable, str(PLUGIN / "scripts/tdd_lock.py"), cmd],
+        cwd=repo, capture_output=True, text=True, encoding="utf-8",
+    )  # fmt: skip
+
+
+def test_tdd_lock_denies_test_edits_only_while_armed_and_checks_red_diff(repo):
+    run_init(repo)
+    (repo / "tests").mkdir()
+    test_file = repo / "tests/test_a.py"
+    test_file.write_text("def test_a():\n    assert f() == 1\n")
+    git("add", ".", cwd=repo)
+    git("commit", "-qm", "base", cwd=repo)
+    (repo / "tests/test_new.py").write_text("def test_new():\n    assert g() == 2\n")
+    assert tdd(repo, "status").stdout.strip() == "no baseline"
+
+    assert tdd(repo, "arm").returncode == 0
+    git_dir = Path(git("rev-parse", "--absolute-git-dir", cwd=repo).stdout.strip())
+    assert "+++ b/tests/test_new.py" in (git_dir / "b-hub/red_baseline.diff").read_text()
+    assert tdd(repo, "status").stdout.strip() == "armed"
+    add = {"file_path": str(test_file), "old_string": "== 1", "new_string": "== 1  # x"}
+    denied = hook({"tool_name": "Edit", "tool_input": add}, repo)
+    assert denied["permissionDecision"] == "deny" and "GREEN" in denied["permissionDecisionReason"]
+    src = {"file_path": str(repo / "src.py"), "content": "def f():\n    return 1\n"}
+    assert hook({"tool_name": "Write", "tool_input": src}, repo) is None  # code stays editable
+    assert tdd(repo, "check").returncode == 0
+
+    assert tdd(repo, "disarm").returncode == 0
+    assert tdd(repo, "status").stdout.strip() == "disarmed"
+    assert hook({"tool_name": "Edit", "tool_input": add}, repo) is None
+    test_file.write_text("def test_a():\n    assert f() == 1  # refactored\n")
+    out = tdd(repo, "check")
+    assert out.returncode == 1 and "modified tests/test_a.py" in out.stdout
+
+
+def test_tdd_lock_is_per_worktree_pod(repo):
+    run_init(repo)
+    (repo / "tests").mkdir()
+    (repo / "tests/test_a.py").write_text("def test_a():\n    assert 1\n")
+    git("add", ".", cwd=repo)
+    git("commit", "-qm", "base", cwd=repo)
+    pod = repo / ".claude/worktrees/hub-s1"
+    git("worktree", "add", "-q", str(pod), "-b", "spoke/hub-s1-x", cwd=repo)
+    assert tdd(pod, "arm").returncode == 0
+    assert tdd(pod, "status").stdout.strip() == "armed"
+    assert tdd(repo, "status").stdout.strip() == "no baseline"  # main checkout unaffected
+    edit = {"file_path": str(pod / "tests/test_a.py"), "content": "def test_a():\n    pass\n"}
+    assert hook({"tool_name": "Write", "tool_input": edit}, pod)["permissionDecision"] == "deny"
+    main_edit = {
+        "file_path": str(repo / "tests/test_a.py"),
+        "content": "def test_a():\n    assert 2\n",
+    }
+    assert hook({"tool_name": "Write", "tool_input": main_edit}, repo) is None

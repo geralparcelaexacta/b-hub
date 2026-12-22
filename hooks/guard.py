@@ -3,6 +3,7 @@
 
 Active only in repos that opted in (have .b-hub/policy.toml); silent elsewhere.
 - deny: writes to [guards].protected_paths
+- deny: edits to test files while the pod's TDD lock is armed (GREEN phase)
 - ask:  edits to test files that look like test weakening (the human decides)
 """
 
@@ -47,6 +48,7 @@ def new_content(tool: str, data: dict, old: str) -> str | None:
 def main() -> None:
     try:
         from policy import is_enabled, load_policy, repo_root
+        from tdd_lock import is_armed
         from test_guard import analyze_texts, language_of
     except Exception:  # missing tomllib/tomli etc.: never block the user's work
         return
@@ -80,6 +82,13 @@ def main() -> None:
     lang = language_of(rel, policy)
     if not lang:
         return
+    if is_armed(root):
+        decide(
+            "deny",
+            f"b-hub: GREEN phase, test files are locked ({rel}). Fix the code, not the test. "
+            "If the test itself is wrong, stop and tell the human; the lock is disarmed only "
+            "at REFACTOR & VERIFY (tdd_lock.py disarm).",
+        )
     old = path.read_text(encoding="utf-8") if path.exists() else ""
     new = new_content(tool, data, old)
     if new is None:

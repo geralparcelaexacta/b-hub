@@ -38,10 +38,10 @@ b-hub (plugin)                          each project (written by /b-hub:init)
 ├── rules/base.md           always-on     ├── .github/                templates, b-hub-guard.yml (pinned)
 ├── scripts/default-policy.toml  POLICY   └── .pre-commit-config.yaml b-hub hooks (pinned rev)
 ├── skills/ hub, spoke, init
-├── agents/ pre-merge-reviewer,
-│          runtime-verifier (read-only)
+├── agents/ test-debugger, pre-merge-reviewer,
+│          runtime-verifier (read-only, fresh context)
 ├── hooks/  SessionStart (rules), PreToolUse (guard)
-├── scripts/ policy, test_guard, protected_check, overlap_check, pr_guard, init, bootstrap_github
+├── scripts/ policy, test_guard, tdd_lock, protected_check, overlap_check, pr_guard, init, bootstrap_github
 └── templates/  files init copies
 ```
 
@@ -67,7 +67,7 @@ b-hub (plugin)                          each project (written by /b-hub:init)
 2. **One step = one PR.** The remaining Plan is redrawn from what actually merged before each new Spoke.
 3. **No orphans.** Every Spoke is a sub-issue of a Hub, [BAU] or [LEARN].
 4. **Intent is plain language**: no file paths or code symbols, and at most 3 questions, each with a recommended default.
-5. **Hard TDD.** The test fails on behaviour first. Fix the code, not the test. Weakening a test needs the human (hook "ask", CI label `tests-approved`).
+5. **Hard TDD** (Band 2/3): VALID_RED fails on an assertion → `tdd_lock.py arm` snapshots the RED diff and the hook denies test edits during GREEN → disarm at REFACTOR & VERIFY → the reviewer checks RED-diff integrity. Fix the code, not the test. Weakening a test needs the human (hook "ask", CI label `tests-approved`).
 6. **Protected paths are never edited.** The hook denies them and pre-commit/CI check them again.
 7. **Overlap check before every Spoke.** Stop on a conflict with another branch, worktree or active Hub.
 8. **Independent, read-only verifiers** by Band. The author never reviews their own Spoke.

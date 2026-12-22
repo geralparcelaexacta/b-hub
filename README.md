@@ -113,7 +113,7 @@ The hook is silent in repos without `.b-hub/policy.toml`, so a user-wide install
 .claude-plugin/   plugin.json + marketplace.json (this repo is its own marketplace)
 skills/           hub, spoke, init
 rules/base.md     always-on base rules, loaded by the SessionStart hook
-agents/           pre-merge-reviewer, runtime-verifier (read-only)
+agents/           test-debugger, pre-merge-reviewer, runtime-verifier (read-only)
 hooks/            SessionStart (base rules) + PreToolUse guard
 scripts/          policy, test_guard, protected_check, overlap_check, pr_guard, init, bootstrap_github
 templates/        files init copies into a project

@@ -36,37 +36,53 @@ On Windows, write `py -3` where this says `python3`.
      - `git branch --show-current` is the Spoke branch, not the default branch;
      - `git status --porcelain` is empty.
    - From here on, edit only inside the pod.
-5. **Spoke plan**, dual-layer, in the issue body:
-   - the step, target paths and measurable proof;
-   - the first failing test;
+5. **Scratch plan** (Stage 3, scaled by Band), dual-layer, in the issue body:
+   - the sections `[bands.N].scratch_plan` lists, as defined under `[tdd]` (files, order, risks, proof, stranger);
+   - the first failing test (Band 2/3);
    - the routing: score each of `[routing].axes` with `[routing.rubric]`, take the highest score and map it to `[routing.score.N]`.
    - Perpetual chores: this is their whole Plan. Strategic Spokes: refine the Hub's step, don't repeat it.
 6. Self-check `[checklists.spoke_plan]`.
 7. **Plan gate: pause.** In the brief, recommend: *"Model **X**, effort **Y**, because <highest-scoring axis>."* If the current session differs, say how to switch (`/model`, effort setting). Wait for an approval word. If the human chooses another model or effort, record it in the issue and go on.
 
-## Inner loop: bridge to Superpowers
-Run **superpowers:test-driven-development** inside the pod, with these locks:
-1. **Baseline**: run `[commands].test` before any change and keep its summary line.
-2. **Red**: the new test runs and fails **on behaviour** (an assertion), not on an import, syntax or fixture error. Show the failure.
-3. **Green**: change production code only. **Fix the code, not the test.**
-   - The b-hub hook asks the human before any weakening.
-   - CI blocks weakening without `[labels].tests_approved`.
-4. **Flakiness**: re-run each new test `[bands.N].flake_reruns` times. It must pass every run.
-5. **Detours**: if the work departs from the plan, update the plan (the Hub doc, or the issue for a chore) in the same PR, and say so in the brief.
-6. On a confusing failure, run **superpowers:systematic-debugging** before changing anything.
+## Inner loop: spec-driven TDD, scaled by `[bands.N].tdd`
+Run **superpowers:test-driven-development** inside the pod. b-hub adds the phases below.
+- **Band 1** (`tdd = "suite"`): skip to REFACTOR & VERIFY. The existing suite must stay green.
+- **Band 2/3** (`"red-green"`): run every phase.
+
+`T` = `python3 <plugin-root>/scripts/tdd_lock.py`. On any long or confusing failure, dispatch the **test-debugger** agent with the command. Act on its `CLASS:` instead of reading raw logs, and run **superpowers:systematic-debugging** before changing code.
+
+1. **Baseline**: run `[commands].test` before any change. Keep its summary line for the PR.
+2. **VALID_RED**:
+   1. Write the test(s) for the step's behaviour.
+   2. Run them. They must compile or import, run, and fail on `[tdd].red_must_fail_on` (an assertion), not on a syntax, import, collection or fixture error. Show the failing lines.
+   3. Then run `T arm`. It snapshots `[tdd].baseline_file` and locks every test file.
+3. **GREEN**: write the minimal fail-fast implementation in production code only.
+   - **The lock**: the b-hub hook **denies** Edit/Write on test files while it is armed. If a test is genuinely wrong, stop and tell the human. Never disarm the lock to get around it.
+   - **Plan-Code sync**: if reality diverges from the scratch plan, update the plan (the Hub doc, or the issue for a chore) in the same branch, and say so in the brief.
+   - **Flakiness**: re-run each newly added test `[bands.N].flake_reruns` times in a row. Every run must pass. A failure goes to the test-debugger.
+4. **REFACTOR & VERIFY**:
+   1. Run `T disarm`, then refactor with the suite green.
+   2. Run the full `[commands].test` and `[commands].lint`, plus the build if the project has one.
+   3. Run `T check`. Explain every test change made after VALID_RED in the PR.
+   4. Continue to `finish` for independent verification.
 
 ## finish: verify, review, PR, merge gate
 1. Run the full `[commands].test`, then `python3 <plugin-root>/scripts/test_guard.py --base <default-branch>`, then **superpowers:verification-before-completion**.
 2. Self-check `[checklists.review]`.
-3. Run each agent in `[bands.N].verifiers` (`pre-merge-reviewer`, `runtime-verifier`). They are read-only. Fix blockers, then re-run that verifier.
+3. **Independent verification**: dispatch each agent in `[bands.N].verifiers`. They are read-only, with fresh context. Every dispatch prompt (verifiers and test-debugger) names `<plugin-root>`, the pod path, the Hub slug and the Band.
+   - **pre-merge-reviewer**: save its reply as `<git-dir>/b-hub/` `[review].report_file`, and put it in the PR body.
+     - Its last line must be one of `[review].verdicts`.
+     - On `CHANGES REQUIRED`, fix the issues and dispatch it again.
+   - **runtime-verifier** (Band 3): its last line must be one of `[agents.runtime_verifier].tokens`.
+     - On `BEHAVIOR MISMATCH`, fix the issues and dispatch it again.
 4. Run **superpowers:finishing-a-development-branch** and choose **open a PR**, using `.github/pull_request_template.md`:
    - brief, then `Closes #<spoke>`;
    - Band label;
-   - Human Review Level from `[human_review]`, as set by the reviewer;
+   - the reviewer's REVIEW.md: its brief, its Human Review Level, and the Guided Diff Walkthrough for H2/H3;
    - test counts before → after;
    - the ticked review checklist;
    - Band 3 only: `[bands.3].rollback`, rehearsed.
-5. **Merge gate.** Ask once for the review at the given H level. Merge only on an approval word: `gh pr merge <#> --squash --delete-branch`, or the human merges it.
+5. **Merge gate.** Ask once for the review at the given H level: H1 is a brief sign-off, H2 means following the walkthrough, H3 is peer review. Merge only on an approval word: `gh pr merge <#> --squash --delete-branch`, or the human merges it.
 
 ## close: after the merge
 1. **Confirm**: `gh pr view <#> --json state,mergeCommit` shows `MERGED`.
