@@ -1,5 +1,7 @@
 # b-hub
 
+Start here: [HUB_SPOKE_BLUEPRINT.md](HUB_SPOKE_BLUEPRINT.md) (what and why) · [SETUP.md](SETUP.md) (install and configure).
+
 A thin **Hub-and-Spoke** workflow for Claude Code, layered on top of the [Superpowers](https://github.com/obra/superpowers) plugin.
 
 - **Hub** = one initiative, one living spec (`docs/hubs/<slug>.md`: Intent → Spec → Plan → Conclusion) and one GitHub parent issue.
@@ -85,14 +87,12 @@ Then (Claude offers these):
 
 | Command | What it does |
 |---|---|
-| `/b-hub:hub <context>` | Kick off a Hub: Intent → **gate** → `spec` → **gate** → `plan` → **gate** |
+| `/b-hub:hub <context>` | Kick off a Hub: Intent → **gate** → `spec` → `plan`, with gates per Band (`[bands.N].gates`) and a self-check per stage |
 | `/b-hub:spoke next <hub>` | Redraw the plan, check overlap, then create one sub-issue and worktree, then work test-first |
 | `/b-hub:spoke finish` | Verify, independent review by Band, open the PR |
-| `/b-hub:hub close` | Write the Conclusion, clean up the worktree, close the issue, then debrief |
+| `/b-hub:hub close` | Write the Conclusion, clean up the worktree, close the issue, apply the 2x rule |
 | `/b-hub:hub promote <#>` / `demote <#>` | Fix a wrong size estimate |
-| `RECAP` / `/b-hub:recap` | Short status and next step |
-| `DEBRIEF` / `/b-hub:debrief` | 2x rule (repeat mistakes become a lint, test or hook) and toil harvest |
-| `CHATONLY` / `/b-hub:chatonly` | Discuss only, no side effects |
+| `CHATONLY` `CASTANET` `DEBRIEF` `RECAP` | Shorthands defined in `rules/base.md`, loaded into every session |
 
 Small chores need no ceremony: say "BAU chore, skip brainstorming".
 
@@ -110,9 +110,10 @@ The hook is silent in repos without `.b-hub/policy.toml`, so a user-wide install
 
 ```
 .claude-plugin/   plugin.json + marketplace.json (this repo is its own marketplace)
-skills/           hub, spoke, init, recap, debrief, chatonly
+skills/           hub, spoke, init
+rules/base.md     always-on base rules, loaded by the SessionStart hook
 agents/           pre-merge-reviewer, runtime-verifier (read-only)
-hooks/            PreToolUse guard
+hooks/            SessionStart (base rules) + PreToolUse guard
 scripts/          policy, test_guard, protected_check, overlap_check, pr_guard, init, bootstrap_github
 templates/        files init copies into a project
 tests/            pytest suite for the scripts

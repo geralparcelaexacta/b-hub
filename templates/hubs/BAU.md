@@ -8,7 +8,7 @@ target_paths: []
 
 # [BAU] Business as usual
 
-> **Brief:** the perpetual umbrella for routine chores (dependency bumps, small fixes, docs, workflow/config tweaks, 2x-rule fixes from /debrief). Each chore is one Spoke (a sub-issue of the [BAU] issue) and one PR. Nothing is an orphan.
+> **Brief:** the perpetual umbrella for routine chores (dependency bumps, small fixes, docs, workflow/config tweaks, 2x-rule fixes). Each chore is one Spoke (a sub-issue of the [BAU] issue) and one PR. Nothing is an orphan.
 
 Rules
 - A chore that turns out to need more than one PR is **promoted** to its own Hub (`/hub promote`).

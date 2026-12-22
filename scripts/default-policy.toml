@@ -37,11 +37,46 @@ exclude = [".b-hub/"]
 # (e.g. skipping a test when gitignored sample data is absent).
 allowed_skip_conditions = [".exists()", ".is_dir()"]
 
+[gates]
+# Human gates. "intent" is always gated (the Band is unknown until Spec).
+# Other stages are gated only if listed in the Hub's [bands.N].gates; otherwise
+# Claude runs the stage's [checklists] self-check, shows it in the brief and continues.
+always = ["intent"]
+
+[checklists]
+# Self-check run before leaving each stage. Every item must be ticked or explained.
+intent = [
+  "Repo inspected first: nothing asked that the repo already answers",
+  "Plain language: no file paths or code symbols",
+  "Problem, outcome, affected users/systems and constraints stated",
+  "At most [intent].max_questions open questions, each with a recommended default",
+]
+spec = [
+  "Every Definition-of-Done item is testable",
+  "target_paths listed",
+  "Band chosen with reasoning; [bands.3].trigger_paths checked",
+  "Contradictions with repo conventions escalated, not coded around",
+]
+plan = [
+  "Each step is one PR with a measurable proof",
+  "3-question risk interrogation answered",
+  "Routing scored on the 4 [routing].axes",
+  "Stranger Clarity Check passed: a fresh session could run the next step from the doc alone",
+]
+review = [
+  "Baseline and final test counts recorded",
+  "New tests failed on behaviour before the fix",
+  "No weakened, skipped or deleted tests",
+  "Diff matches the Plan step, or the Plan was updated in the same PR",
+  "Human Review Level set from complexity, not from review rounds",
+]
+
 [guards]
 protected_paths = []                    # e.g. ["old_code/", "data/"]; edits are denied
 
 [bands.1]
 name = "Mechanical / docs"
+gates = ["merge"]
 tests = "existing suite green"
 verifiers = []
 flake_reruns = 0
@@ -49,6 +84,7 @@ rollback = "git revert"
 
 [bands.2]
 name = "Standard feature / fix"
+gates = ["plan", "merge"]           # the plan gate shows Spec and Plan together
 tests = "failing test first; regression test for every confirmed bug"
 verifiers = ["pre-merge-reviewer"]
 flake_reruns = 3
@@ -56,6 +92,7 @@ rollback = "git revert"
 
 [bands.3]
 name = "High risk / cross-cutting / external boundary"
+gates = ["spec", "plan", "merge"]
 tests = "failing test first; real-data tests where available"
 verifiers = ["pre-merge-reviewer", "runtime-verifier"]
 flake_reruns = 5
@@ -65,6 +102,11 @@ trigger_paths = []                      # any change here forces Band 3; init fi
 [routing]
 # Score each axis 1-3 for a step; recommend the row for the highest score.
 axes = ["reasoning_depth", "blast_radius", "tool_loop_intensity", "verification_strictness"]
+[routing.rubric]
+reasoning_depth = ["1: mechanical, a pattern exists", "2: some design choices", "3: novel logic or ambiguous domain"]
+blast_radius = ["1: one module, trivial revert", "2: several modules or user-visible", "3: data, schema, money or external contracts"]
+tool_loop_intensity = ["1: few edits, one test run", "2: a handful of edit-test loops", "3: long debugging or many files"]
+verification_strictness = ["1: existing suite is enough", "2: new tests and a reviewer", "3: real data and runtime verification"]
 [routing.score.1]
 model = "sonnet"
 effort = "medium"
@@ -76,10 +118,10 @@ model = "opus"
 effort = "high"
 
 [human_review]
-# Set from complexity, never from the number of review rounds.
-H1 = "Read the plain-language brief only. Band 1, or a small Band 2 change in one module."
-H2 = "Read the brief and skim the core diff. Default for Band 2."
-H3 = "Walk through the diff and run the changed flow yourself. Any Band 3."
+# Set from complexity (files touched, trigger paths, data or schema changes), never from review rounds.
+H1 = "Brief sign-off: read the plain-language brief and approve. Band 1, or a small Band 2 change in one module."
+H2 = "Guided diff walkthrough: Claude walks you through the core hunks and why each changed. Default for Band 2."
+H3 = "Peer review: an independent review from a fresh session (pre-merge-reviewer, plus runtime-verifier), then you run the changed flow yourself. Any Band 3."
 
 [review]
 max_nits = 5

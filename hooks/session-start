@@ -1,0 +1,5 @@
+# Loads the b-hub base rules into every session (SessionStart: startup, clear, compact).
+HERE="${BASH_SOURCE[0]%/*}"
+ROOT="$HERE/.."
+cat "$ROOT/rules/base.md"
+printf '\n_b-hub plugin root: %s (blueprint: HUB_SPOKE_BLUEPRINT.md, policy: scripts/default-policy.toml, merged with a repo'"'"'s .b-hub/policy.toml)._\n' "$(cd "$ROOT" && pwd)"

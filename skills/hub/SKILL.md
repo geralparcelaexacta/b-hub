@@ -25,15 +25,17 @@ State lives in two places:
 
 If Superpowers isn't installed, follow the same stages using the instructions here.
 
-## new <context>: Intent  →  Gate 1
+**Gates and self-checks.** Before leaving a stage, run its `[checklists.<stage>]` and show it ticked in the brief. A stage stops for the human only if it is in `[gates].always` or in the Hub's `[bands.N].gates`. Otherwise, continue after the self-check.
+
+## new <context>: Intent  →  gate: intent (always)
 1. Inspect first: the README, docs, and the code and tests the context touches. Never ask what the repo answers.
 2. Run **superpowers:brainstorming** for understanding and approaches. Ask at most `[intent].max_questions` sharp questions in **one** message, each with a recommended default. Then stop and wait.
 3. Fill **Intent** in plain language with **zero file paths or code symbols**: problem, desired outcome, affected users/systems, constraints, open questions.
 4. Create the doc (`status: intent`) and the issue, then record the issue number in the front matter:
    `gh issue create --label hub --title "[HUB] <title>" --body-file <brief.md>`
-5. **Gate 1**: the human approves the Intent.
+5. **Gate (intent)**: the human approves the Intent.
 
-## spec: The Pair  →  Gate 2
+## spec: The Pair  →  gate: spec (if the Band lists it)
 Fill **Spec**:
 - Definition of Done as testable bullets.
 - `target_paths` in the front matter.
@@ -41,9 +43,9 @@ Fill **Spec**:
 - Risk Band with reasoning. Any path in `[bands.3].trigger_paths` forces Band 3.
 
 **Escalate contradictions before coding.** If the Intent conflicts with repo conventions (CLAUDE.md, AGENTS.md), documented design, or existing behaviour or tests, list it under *Escalations* and stop. Set `status: spec`.
-**Gate 2**: the human approves the Spec.
+**Gate (spec)** if `[bands.N].gates` lists it. Otherwise continue to `plan`.
 
-## plan  →  Gate 3
+## plan  →  gate: plan (if the Band lists it)
 Run **superpowers:writing-plans** with these additions, writing into the Hub doc's Plan:
 - Files that change.
 - The full horizon `[Step 1]..[Step K]` with open numbering. Each step is one PR with its own quantifiable proof.
@@ -51,7 +53,7 @@ Run **superpowers:writing-plans** with these additions, writing into the Hub doc
 - **Model routing**: score the 4 `[routing].axes` 1–3, then recommend model and effort.
 - **Stranger Clarity Check**: reread as a fresh session with no chat history. Every step must be executable from this doc and the repo alone.
 
-Set `status: plan`. **Gate 3**: the human approves, then run `/b-hub:spoke next <slug>`.
+Set `status: plan`. **Gate (plan)** if the Band lists it (show Spec and Plan together). Then run `/b-hub:spoke next <slug>`.
 
 ## close: Conclusion
 After the last Spoke merges:
@@ -59,7 +61,7 @@ After the last Spoke merges:
 2. Set `status: concluded`.
 3. `git worktree remove <worktrees_dir>/<slug>` and delete its merged branches.
 4. Close the issue.
-5. Run `/b-hub:debrief`.
+5. Apply the 2x rule (base rules) to the Conclusion's follow-ups and candidates.
 
 ## promote <spoke#> / demote <hub#>
 - **Promote** (a Spoke outgrew one PR): run `new` reusing what's known, re-parent the Spoke under the new Hub as `[Step 1]`, and update the old Hub's Plan.

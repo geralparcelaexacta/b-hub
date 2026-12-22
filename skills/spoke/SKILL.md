@@ -30,10 +30,10 @@ Run **superpowers:test-driven-development**, plus these rules:
 
 ## finish
 1. Run the full `[commands].test`, then `python3 .b-hub/scripts/test_guard.py --base <default-branch>`, then **superpowers:verification-before-completion**.
-2. Independent review per `[bands.N].verifiers`: dispatch the `pre-merge-reviewer` agent (Band 2+) and the `runtime-verifier` agent (Band 3). Fix blockers, then re-run that verifier.
+2. Run `[checklists.review]` and put it, ticked, in the PR. Then do an independent review per `[bands.N].verifiers`: dispatch the `pre-merge-reviewer` agent (Band 2+) and the `runtime-verifier` agent (Band 3). Fix blockers, then re-run that verifier.
 3. Run **superpowers:finishing-a-development-branch** and choose **open a PR**, using `.github/pull_request_template.md`:
    - brief on top and `Closes #<spoke>`
-   - Band label and the reviewer's Human Review Level
+   - Band label and the reviewer's Human Review Level (`[human_review]`). The merge is the human's gate in every Band
    - test counts before → after
    - Band 3: a one-command rollback, rehearsed, with its box ticked
 4. After merge: `/b-hub:spoke next <slug>` (redraw first), or `/b-hub:hub close` when the Plan is done.
