@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "b-hub"
-version = "0.8.0"
+version = "0.8.1"
 description = "b-hub guard scripts, installed by pre-commit from this repo."
 requires-python = ">=3.9"
 dependencies = ["tomli>=1.1; python_version < '3.11'"]

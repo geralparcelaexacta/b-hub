@@ -1,7 +1,7 @@
 {
   "name": "b-hub",
   "description": "Hub-and-Spoke SDLC on top of Superpowers: one living spec per initiative (Intent, Spec, Plan, Conclusion), one PR per step, WIP=1, risk bands, independent review and hard guards.",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "author": {
     "name": "geralparcelaexacta"
   },
