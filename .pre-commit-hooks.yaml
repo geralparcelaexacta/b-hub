@@ -8,7 +8,7 @@
   pass_filenames: false
   always_run: true
 - id: b-hub-protected-paths
-  name: "b-hub: protected paths (.b-hub/policy.toml)"
+  name: "b-hub: protected paths and scratch artifacts"
   entry: b-hub-protected-check --staged
   language: python
   pass_filenames: false

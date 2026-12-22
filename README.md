@@ -104,8 +104,18 @@ Then (Claude offers these):
 | Protected paths untouched | deny | fail | — |
 | No test weakening (skip, xfail, `.only`, fewer tests or assertions) | asks you | fail | fail unless a human adds `tests-approved` |
 | PR closes a Spoke that has a parent Hub; WIP per Hub; exactly one Band label; Band 3 rollback ticked | — | — | fail |
+| GREEN lock: no test-file edits while `tdd_lock.py` is armed (Edit/Write and shell commands) | deny | — | — |
+| No hook bypass (`--no-verify`, `commit -n`, `SKIP=`, `core.hooksPath`) or skipped or negatively filtered tests (`-k "not …"`, `--deselect`, `-DskipTests`…) | deny | — | test guard |
+| Generated files (`@generated`, `DO NOT EDIT`, `[guards].generated_paths`) | deny | — | — |
+| No scratch/temp artifacts committed (`[guards].scratch_patterns`) | — | fail | — |
+| Band 2/3 PR create/merge needs a fresh `REVIEW.md` ending in `READY TO MERGE` | deny (ask if no Band is recorded) | — | — |
 
 The hook is silent in repos without `.b-hub/policy.toml`, so a user-wide install never interferes with other projects. The test guard knows Python (pytest, unittest), JavaScript/TypeScript (Jest, Vitest, Mocha), Go and Java/Kotlin (JUnit).
+
+## Known limits (and the backstop)
+- **Shell parsing is best-effort.** The hook reads redirections and common file commands. Writes hidden inside `python -c`, `patch` or `git apply` are not seen. Backstops: `tdd_lock.py check`, the test guard in pre-commit and CI, and reviewer Pass 3.
+- **Git can't stop `--no-verify` itself**, because git hooks are exactly what it skips. The Claude hook blocks it for Claude, and CI re-runs the test guard on every PR.
+- **The review gate guards Claude's `gh` commands only.** A human merging in the GitHub UI is not checked. Add a ruleset if you ever work in a team.
 
 ## Repo layout
 

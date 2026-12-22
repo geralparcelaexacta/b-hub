@@ -68,7 +68,7 @@ b-hub (plugin)                          each project (written by /b-hub:init)
 3. **No orphans.** Every Spoke is a sub-issue of a Hub, [BAU] or [LEARN].
 4. **Intent is plain language**: no file paths or code symbols, and at most 3 questions, each with a recommended default.
 5. **Hard TDD** (Band 2/3): VALID_RED fails on an assertion → `tdd_lock.py arm` snapshots the RED diff and the hook denies test edits during GREEN → disarm at REFACTOR & VERIFY → the reviewer checks RED-diff integrity. Fix the code, not the test. Weakening a test needs the human (hook "ask", CI label `tests-approved`).
-6. **Protected paths are never edited.** The hook denies them and pre-commit/CI check them again.
+6. **Deterministic guardrails** (hook + pre-commit, patterns in policy `[guards]`): protected paths and generated files are never edited; no hook bypass or negative test filters; no scratch artifacts committed; no test edits while the GREEN lock is armed; Band 2/3 PRs need a fresh `READY TO MERGE` review. New guardrails are added only through the 2x rule.
 7. **Overlap check before every Spoke.** Stop on a conflict with another branch, worktree or active Hub.
 8. **Independent, read-only verifiers** by Band. The author never reviews their own Spoke.
 9. **Every gate text** opens with a plain brief (≤ 8 lines), with detail inside `<details>`. Ask once; no nagging.

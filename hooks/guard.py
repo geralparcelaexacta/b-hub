@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""b-hub PreToolUse guard for Edit/Write/MultiEdit.
+"""b-hub PreToolUse guard for Edit/Write/MultiEdit and Bash.
 
 Active only in repos that opted in (have .b-hub/policy.toml); silent elsewhere.
+Bash: see scripts/command_guard.py (blocked commands, TDD lock, review gate).
 - deny: writes to [guards].protected_paths
+- deny: edits to generated files ([guards].generated_markers / generated_paths)
 - deny: edits to test files while the pod's TDD lock is armed (GREEN phase)
 - ask:  edits to test files that look like test weakening (the human decides)
 """
@@ -12,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from fnmatch import fnmatch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -47,6 +50,7 @@ def new_content(tool: str, data: dict, old: str) -> str | None:
 
 def main() -> None:
     try:
+        from command_guard import check_command
         from policy import is_enabled, load_policy, repo_root
         from tdd_lock import is_armed
         from test_guard import analyze_texts, language_of
@@ -55,6 +59,16 @@ def main() -> None:
 
     event = json.load(sys.stdin)
     tool, data = event.get("tool_name", ""), event.get("tool_input", {})
+    if tool == "Bash":
+        cwd = Path(event.get("cwd") or os.getcwd())
+        root = repo_root(cwd)
+        if is_enabled(root):
+            result = check_command(
+                data.get("command", ""), cwd, root, load_policy(root), is_armed(root)
+            )
+            if result:
+                decide(*result)
+        return
     raw = data.get("file_path")
     if not raw:
         return
@@ -78,6 +92,14 @@ def main() -> None:
     for protected in policy["guards"]["protected_paths"]:
         if rel.startswith(protected):
             decide("deny", f"b-hub: {protected} is protected (.b-hub/policy.toml [guards]).")
+    guards = policy["guards"]
+    head = (
+        path.read_text(encoding="utf-8", errors="replace").splitlines()[:5] if path.exists() else []
+    )
+    if any(fnmatch(rel, g) for g in guards["generated_paths"]) or any(
+        marker in line for line in head for marker in guards["generated_markers"]
+    ):
+        decide("deny", f"b-hub: {rel} is generated. Change its source or generator instead.")
 
     lang = language_of(rel, policy)
     if not lang:

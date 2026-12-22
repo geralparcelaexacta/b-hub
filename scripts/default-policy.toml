@@ -89,6 +89,25 @@ kinds = ["scheduled script or GitHub Action", "proactive digest (issue or summar
 
 [guards]
 protected_paths = []                    # e.g. ["old_code/", "data/"]; edits are denied
+# Generated files: Edit/Write is denied when a file's first 5 lines carry a marker,
+# or its path matches one of generated_paths (fnmatch globs).
+generated_markers = ["@generated", "DO NOT EDIT"]
+generated_paths = []                    # e.g. ["*.lock", "dist/*", "*_pb2.py"]
+# Scratch/temp artifacts: committing them fails pre-commit (fnmatch on path and file name).
+scratch_patterns = ["*.tmp", "*.temp", "*.bak", "*.orig", "*.rej", "*.swp", "*~",
+                    "scratch/*", "tmp/*", ".scratch/*", "red_baseline.diff"]
+
+[guards.blocked_commands]
+# Shell commands Claude may not run in a b-hub repo (Python regexes, searched in the command).
+# Bypassing git hooks:
+no_verify = '\bgit\b[^;&|\n]*\s--no-verify\b'
+commit_n = '\bgit\s+commit\b[^;&|\n]*\s-[A-Za-z]*n[A-Za-z]*(\s|$)'
+hook_bypass = '(^|\s)SKIP=\S|core\.hooksPath|\bpre-commit\s+uninstall\b'
+# Skipping or negatively filtering tests (positive filters like -k name stay allowed):
+pytest_negative = '''\bpytest\b[^;&|\n]*(\s-[km]\s*["']?\s*not\b|\s--(deselect|ignore|ignore-glob)(=|\s)|\s-p\s*no:)'''
+js_ignore = '\b(jest|vitest)\b[^;&|\n]*--testPathIgnorePatterns'
+go_skip = '\bgo\s+test\b[^;&|\n]*\s-skip(=|\s)'
+jvm_skip = '-DskipTests|-Dmaven\.test\.skip|\bgradlew?\b[^;&|\n]*\s-x\s+test\b'
 
 [tdd]
 # Inner loop phases: VALID_RED -> GREEN -> REFACTOR & VERIFY (see the spoke skill).
@@ -166,6 +185,7 @@ max_nits = 5
 verdicts = ["READY TO MERGE", "CHANGES REQUIRED"]   # exactly one, alone on the last line
 report_file = "REVIEW.md"               # saved by the parent session in <git-dir>/b-hub/
 walkthrough_levels = ["H2", "H3"]       # these levels get a Guided Diff Walkthrough in <details>
+gate_bands = [2, 3]                     # PR create/merge needs a fresh REVIEW.md ending in verdicts[0]
 
 [agents.test_debugger]
 # Absorbs verbose test/build output so the main session sees only the diagnosis.

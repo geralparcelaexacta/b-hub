@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "b-hub"
-version = "0.7.0"
+version = "0.8.0"
 description = "b-hub guard scripts, installed by pre-commit from this repo."
 requires-python = ">=3.9"
 dependencies = ["tomli>=1.1; python_version < '3.11'"]
@@ -27,7 +27,7 @@ line-length = 100
 select = ["E", "F", "I", "UP"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["policy", "tdd_lock", "test_guard", "overlap_check", "pr_guard", "init", "conftest"]
+known-first-party = ["policy", "command_guard", "review_gate", "tdd_lock", "test_guard", "overlap_check", "pr_guard", "init", "conftest"]
 
 [tool.black]
 line-length = 100

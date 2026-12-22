@@ -35,7 +35,7 @@ On Windows, write `py -3` where this says `python3`.
      - `git rev-parse --show-toplevel` is that pod path;
      - `git branch --show-current` is the Spoke branch, not the default branch;
      - `git status --porcelain` is empty.
-   - From here on, edit only inside the pod.
+   - From here on, edit only inside the pod. Record the Band there: `python3 <plugin-root>/scripts/review_gate.py band <N>`.
 5. **Scratch plan** (Stage 3, scaled by Band), dual-layer, in the issue body:
    - the sections `[bands.N].scratch_plan` lists, as defined under `[tdd]` (files, order, risks, proof, stranger);
    - the first failing test (Band 2/3);
@@ -67,10 +67,10 @@ Run **superpowers:test-driven-development** inside the pod. b-hub adds the phase
    4. Continue to `finish` for independent verification.
 
 ## finish: verify, review, PR, merge gate
-1. Run the full `[commands].test`, then `python3 <plugin-root>/scripts/test_guard.py --base <default-branch>`, then **superpowers:verification-before-completion**.
+1. Run the full `[commands].test`, then `python3 <plugin-root>/scripts/test_guard.py --base <default-branch>`, then **superpowers:verification-before-completion**. Commit everything: the review fingerprints this exact state.
 2. Self-check `[checklists.review]`.
 3. **Independent verification**: dispatch each agent in `[bands.N].verifiers`. They are read-only, with fresh context. Every dispatch prompt (verifiers and test-debugger) names `<plugin-root>`, the pod path, the Hub slug and the Band.
-   - **pre-merge-reviewer**: save its reply as `<git-dir>/b-hub/` `[review].report_file`, and put it in the PR body.
+   - **pre-merge-reviewer**: save its reply as `<git-dir>/b-hub/` `[review].report_file`, run `python3 <plugin-root>/scripts/review_gate.py record`, and put the report in the PR body. For `[review].gate_bands` the hook **denies** `gh pr create|ready|merge` unless that report ends in `[review].verdicts[0]` and nothing changed since `record`. Any later edit means review again.
      - Its last line must be one of `[review].verdicts`.
      - On `CHANGES REQUIRED`, fix the issues and dispatch it again.
    - **runtime-verifier** (Band 3): its last line must be one of `[agents.runtime_verifier].tokens`.
