@@ -3,8 +3,9 @@
 Writes (lean: the guard scripts are never copied into the repo):
   .b-hub/policy.toml            repo overrides of the plugin's scripts/default-policy.toml
   docs/hubs/                    Hub template + perpetual [BAU] / [LEARN] Hub docs
-  .github/                      PR + issue templates; b-hub-guard workflow pinned to this version
-  .pre-commit-config.yaml       b-hub hooks fetched from the b-hub repo, pinned to this version
+  .github/                      PR + issue templates; b-hub-guard workflow pinned to a b-hub commit
+  .pre-commit-config.yaml       b-hub hooks fetched from the b-hub repo, pinned to the same commit
+The pin is b-hub's main as published when init runs (override with B_HUB_REV).
   .gitignore                    Spoke worktree pods
 Migrates repos set up before v0.6.0: removes .b-hub/scripts/ and .b-hub/VERSION and swaps the
 old local pre-commit block for the pinned remote one.
@@ -18,8 +19,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -30,8 +33,18 @@ WORKFLOW = Path("workflows") / "b-hub-guard.yml"  # plugin-owned: refreshed on e
 REV_LINE = re.compile(r"(repo: https://github\.com/[^\s]+/b-hub\s*\n\s*rev:\s*)(\S+)")
 
 
-def version() -> str:
-    return json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())["version"]
+def pin(marketplace: str) -> str:
+    """The commit projects pin to: b-hub's main as published now (B_HUB_REV overrides)."""
+    if os.environ.get("B_HUB_REV"):
+        return os.environ["B_HUB_REV"]
+    out = subprocess.run(
+        ["git", "ls-remote", f"https://github.com/{marketplace}", "refs/heads/main"],
+        capture_output=True, text=True, check=False, timeout=60,
+    )  # fmt: skip
+    sha = out.stdout.split()[0] if out.returncode == 0 and out.stdout.strip() else ""
+    if not sha:
+        raise SystemExit(f"Could not read the current commit of {marketplace}; set B_HUB_REV.")
+    return sha
 
 
 def save(path: Path, text: str) -> None:
@@ -112,9 +125,8 @@ def precommit_block(marketplace: str, rev: str) -> str:
     )
 
 
-def merge_precommit(root: Path, marketplace: str, rep: Report) -> None:
+def merge_precommit(root: Path, marketplace: str, rev: str, rep: Report) -> None:
     path = root / ".pre-commit-config.yaml"
-    rev = "v" + version()
     if not path.exists():
         header = "# Install once per clone: pip install pre-commit && pre-commit install\nrepos:\n"
         save(path, header + precommit_block(marketplace, rev))
@@ -160,6 +172,7 @@ def merge_gitignore(root: Path, rep: Report) -> None:
 def run(args: argparse.Namespace) -> Report:
     root = Path(args.target).resolve()
     rep = Report()
+    rev = pin(args.marketplace)
     write(root / ".b-hub" / "policy.toml", policy_text(args), args.force, rep, root)
     remove_legacy(root, rep)
 
@@ -171,10 +184,10 @@ def run(args: argparse.Namespace) -> Report:
         rel = src.relative_to(TEMPLATES / "github")
         text = src.read_text(encoding="utf-8")
         text = text.replace("__B_HUB_REPO__", args.marketplace)
-        text = text.replace("__B_HUB_REF__", "v" + version())
+        text = text.replace("__B_HUB_REF__", rev)
         write(root / ".github" / rel, text, args.force or rel == WORKFLOW, rep, root)
 
-    merge_precommit(root, args.marketplace, rep)
+    merge_precommit(root, args.marketplace, rev, rep)
     merge_gitignore(root, rep)
     return rep
 

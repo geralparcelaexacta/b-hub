@@ -38,6 +38,6 @@ Run `git rev-parse --show-toplevel`. If it succeeds, skip to step 1. If it fails
 5. **Tell the human** what is left for them:
    - Commit the scaffold. It's a `[BAU]` chore.
    - Optional, for teams: in GitHub settings, require the `b-hub-guard` check on the default branch.
-   - Each clone: `pip install pre-commit && pre-commit install`. The hooks are fetched from the b-hub repo at the pinned `rev`.
-   - Nothing of b-hub's code lives in the repo: only `.b-hub/policy.toml`, `docs/hubs/`, `.github/` and `.pre-commit-config.yaml`. Rerunning init after a b-hub update bumps the pinned versions (and migrates repos set up before v0.6.0).
+   - Each clone: `pip install pre-commit && pre-commit install`. The hooks are fetched from the b-hub repo at the pinned commit (`rev`).
+   - Nothing of b-hub's code lives in the repo: only `.b-hub/policy.toml`, `docs/hubs/`, `.github/` and `.pre-commit-config.yaml`. Rerunning init after a b-hub update moves the pin to b-hub's current `main` (and migrates repos set up before v0.6.0).
 6. Suggest a first `/b-hub:hub <context>`.

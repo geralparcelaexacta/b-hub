@@ -93,6 +93,14 @@ def run_init(repo, *extra):
     )  # fmt: skip
 
 
+REV = "0123456789abcdef0123456789abcdef01234567"
+
+
+@pytest.fixture(autouse=True)
+def pinned_rev(monkeypatch):
+    monkeypatch.setenv("B_HUB_REV", REV)
+
+
 def test_init_scaffolds_lean_repo(repo, capsys):
     assert run_init(repo) == 0
     for rel in [
@@ -113,7 +121,7 @@ def test_init_scaffolds_lean_repo(repo, capsys):
     assert policy["bands"]["3"]["trigger_paths"] == ["src/db.py"]
     assert policy["commands"]["test"] == "pytest -q"
     assert ".claude/worktrees/" in (repo / ".gitignore").read_text()
-    rev = "v" + init.version()
+    rev = REV
     workflow = (repo / ".github/workflows/b-hub-guard.yml").read_text()
     assert f"repository: {init.MARKETPLACE}" in workflow and f"ref: {rev}" in workflow
     precommit = (repo / ".pre-commit-config.yaml").read_text()
@@ -159,7 +167,7 @@ def test_init_migrates_a_vendored_repo(repo, capsys):
     assert "removed  .b-hub/scripts/" in out
     text = (repo / ".pre-commit-config.yaml").read_text()
     assert ".b-hub/scripts" not in text and "repo: https://x" in text
-    assert f"rev: v{init.version()}" in text
+    assert f"rev: {REV}" in text
     assert (
         ".b-hub-tool/scripts/pr_guard.py"
         in (repo / ".github/workflows/b-hub-guard.yml").read_text()
@@ -169,9 +177,9 @@ def test_init_migrates_a_vendored_repo(repo, capsys):
 def test_init_bumps_the_pinned_rev(repo):
     run_init(repo)
     path = repo / ".pre-commit-config.yaml"
-    path.write_text(path.read_text().replace(f"rev: v{init.version()}", "rev: v0.1.0"))
+    path.write_text(path.read_text().replace(f"rev: {REV}", "rev: v0.1.0"))
     run_init(repo)
-    assert f"rev: v{init.version()}" in path.read_text() and "v0.1.0" not in path.read_text()
+    assert f"rev: {REV}" in path.read_text() and "v0.1.0" not in path.read_text()
 
 
 def test_init_refuses_non_repo(tmp_path):

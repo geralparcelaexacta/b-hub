@@ -35,7 +35,7 @@ Then:
 1. Commit the scaffold as a [BAU] chore.
 2. In each clone, run `pip install pre-commit && pre-commit install`.
 
-Rerun `/b-hub:init` after a b-hub update: it bumps the pinned b-hub version in the CI workflow and `.pre-commit-config.yaml`. Your `.b-hub/policy.toml` is kept. No b-hub code is copied into projects.
+Rerun `/b-hub:init` after a b-hub update: it moves the b-hub pin (a commit SHA) in the CI workflow and `.pre-commit-config.yaml` to the current `main`. Your `.b-hub/policy.toml` is kept. No b-hub code is copied into projects.
 
 ## 3. GitHub features reused (nothing to build)
 - **Issues + sub-issues**: Hubs are parents and Spokes are children. Linked through the REST API; works with any `gh` version.
@@ -49,8 +49,8 @@ Rerun `/b-hub:init` after a b-hub update: it bumps the pinned b-hub version in t
 - **Defaults and behaviour for every project**:
   - edit this repo: `scripts/default-policy.toml`, `rules/base.md`, `skills/`, `agents/`;
   - bump `version` in `.claude-plugin/plugin.json`, `marketplace.json` and `pyproject.toml`;
-  - push, then tag `vX.Y.Z` and push the tag: projects' CI and pre-commit pin to it;
-  - update each surface as in §1, and rerun `/b-hub:init` in projects to move their pin.
+  - push, then update each surface as in §1;
+  - rerun `/b-hub:init` in each project: it moves the CI and pre-commit pin to b-hub's new commit.
 
 ## 5. Verify
 ```

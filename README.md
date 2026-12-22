@@ -73,10 +73,10 @@ Claude inspects the repo and proposes the test command, languages, protected pat
 |---|---|
 | `.b-hub/policy.toml` | This repo's settings. Overrides `scripts/default-policy.toml`. |
 | `docs/hubs/` | Hub template plus the `[BAU]` and `[LEARN]` Hub docs |
-| `.github/` | PR and issue templates, plus the `b-hub-guard` workflow (checks out b-hub at a pinned tag) |
-| `.pre-commit-config.yaml` | b-hub's hooks (test-weakening guard, protected paths), fetched from this repo at a pinned `rev` |
+| `.github/` | PR and issue templates, plus the `b-hub-guard` workflow (checks out b-hub at a pinned commit) |
+| `.pre-commit-config.yaml` | b-hub's hooks (test-weakening guard, protected paths), fetched from this repo at a pinned commit (`rev`) |
 
-No b-hub code is copied into the project. Rerun `/b-hub:init` after an update to bump the pinned version; repos set up before v0.6.0 are migrated (vendored `.b-hub/scripts/` removed).
+No b-hub code is copied into the project. Rerun `/b-hub:init` after an update to move the pin to the current `main`; repos set up before v0.6.0 are migrated (vendored `.b-hub/scripts/` removed).
 
 Then (Claude offers these):
 - `python3 <plugin-root>/scripts/bootstrap_github.py` creates the labels and the `[BAU]`/`[LEARN]` issues.
