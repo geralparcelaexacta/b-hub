@@ -63,6 +63,8 @@ Without Python the hook is skipped instead of blocking you, but then nothing is 
 /b-hub:init
 ```
 
+Started with no repository (say `/b-hub:hub <context>` in an empty session)? `init` first asks whether the work is for an existing repo or a new one, attaches or creates it, sets it up, and then resumes your original command.
+
 Claude inspects the repo and proposes the test command, languages, protected paths and Band 3 paths. After you approve, it runs `scripts/init.py`, which writes:
 
 | Path | Purpose |

@@ -5,7 +5,7 @@ description: Execute exactly one step of a Hub plan (or one [BAU]/[LEARN] chore)
 
 # Spoke: one step, one PR, one at a time
 
-**Before anything else**, check that `.b-hub/policy.toml` exists. If it doesn't, offer `/b-hub:init`.
+**Before anything else**, check that you are in a git repo with `.b-hub/policy.toml`. If not, run `/b-hub:init` (its Step 0 handles the no-repo case), then come back with the same arguments.
 - **No orphans**: every Spoke is a sub-issue of a Hub, `[BAU]` or `[LEARN]`.
 - **Superpowers**: run its skills for the craft, but execute **only this step**. Never the remaining plan.
 

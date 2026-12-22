@@ -7,7 +7,9 @@ description: Kick off and steer a strategic Hub — one living spec per multi-PR
 
 The text after the command is the **kickoff context**. Subcommands: `new` (default), `spec`, `plan`, `close`, `promote <spoke#>`, `demote <hub#>`.
 
-**Before anything else**, check that `.b-hub/policy.toml` exists. If it doesn't, say the repo isn't set up and offer `/b-hub:init`.
+**Before anything else**:
+- **No git repo here** (`git rev-parse --show-toplevel` fails): run `/b-hub:init` from its Step 0. It finds or creates the repo, sets it up, then comes back here with the same context.
+- **Repo without `.b-hub/policy.toml`**: say the repo isn't set up and offer `/b-hub:init`.
 Policy is `.b-hub/scripts/default-policy.toml` merged with `.b-hub/policy.toml`. The template is `docs/hubs/_template.md`.
 
 **Python command.** The scripts below are written as `python3 …`. On Windows, use `py -3 …` (or `python …`) instead.
